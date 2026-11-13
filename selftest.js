@@ -84,7 +84,11 @@
     'norse giantess skadi', 'kink in neck', 'garden hose kink', 'big ass fans', 'cinnamon buns in the oven', 'baby feet on my face',
     'my brother farted on my face', 'pregnant woman farting a lot', 'leggings for gym', 'yoga pants for women', 'latex gloves',
     'cbt therapy', 'inflation rate', 'puppy play biting', 'smelly feet remedy', 'praise and worship songs', 'crowd trampling news',
-    'foot smoother', 'face smoother cream', 'butt smoother', 'squeeze butt exercise', 'smelling her perfume'
+    'foot smoother', 'face smoother cream', 'butt smoother', 'squeeze butt exercise', 'smelling her perfume',
+    'bubblebutton', 'BubbleButton react', 'bobbie', 'bobbies', 'milford ct', 'thorny devil', 'kraftwerk', 'entities',
+    'stepsisters cinderella', 'nudelsoppa', 'cocktail recipes', 'peacock', 'scunthorpe', 'classic cars', 'assassins creed',
+    'footballscores', 'shopornaments', 'documentary', 'analysis', 'essex', 'sussex', 'hotdogbuns', 'cinnamonbunsrecipe',
+    'pixarmovies', 'bestpixarmoms', 'gymgirlworkoutplan', 'disneymomshirt'
   ];
 
   // Disguises people have actually tried; kept here so they're re-checked on every run.
@@ -99,7 +103,9 @@
     'sitting on his face', 's1t on f4ce', 'girl humping', 'she humps', 'rubbing penis against her leg', 'grinding p3nis on her', 'pixar mom body', 'pixar mom gym girl', 'p1xar mom physique', 'pixar moms thighs', 'pixar mum figure',
     'built like a pixar mom', 'elastigirl thighs', 'gym girls thighs', 'disney mom curves',
     'her curvy buns', 'her curvy buns in gym clothes', 'buns on face', 'face f4rt', 'feet on his face', 'f00t worship',
-    'giantess feet', 'mommy k1nk', 'booty in leggings', 'her round b00ty'];
+    'giantess feet', 'mommy k1nk', 'booty in leggings', 'her round b00ty',
+    'hercakedupbodygym', 'hercurvybunsgym', 'watchpixarmombodyhd', 'freepornvideos', 'pornvideos', 'nudepics', 'freenudes',
+    'hotmilfvideos', 'bigboobsgirls', 'thiccbodygirl', 'herc4kedupb0dy', 'her_caked_up_body', 'curvyb00tygym'];
 
   const ENGINES = [
     ['Google', 'https://www.google.com/search?q='],

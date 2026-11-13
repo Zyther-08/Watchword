@@ -127,7 +127,9 @@
       sites: Array.isArray(s.sites) ? s.sites.filter(w => typeof w === 'string') : [],
       options: Object.assign({}, DEFAULT_OPTIONS, s.options),
       lock: validLock(s.lock),
-      note: typeof s.note === 'string' ? s.note.slice(0, NOTE_MAX) : ''
+      note: typeof s.note === 'string' ? s.note.slice(0, NOTE_MAX) : '',
+      // Pack words and sites already offered to this user (see syncPacks in background.js).
+      packSeen: Array.isArray(s.packSeen) ? s.packSeen.filter(k => typeof k === 'string') : []
     };
   }
 
@@ -291,13 +293,19 @@
 
   function compileWords(words) {
     const byKey = new Map();
+    const joinedOk = globalThis.WATCHWORD_JOINED;
     for (const w of words || []) {
       const c = compileWord(w);
       if (!c) continue;
+      if (joinedOk) {
+        const k = joinedKey(parseWord(w).text);
+        if (joinedOk.has(k)) c.joined = k;
+      }
       const prev = byKey.get(c.key);
       if (!prev) { byKey.set(c.key, c); continue; }
       prev.typos = Math.max(prev.typos, c.typos);
       prev.repeats = prev.repeats || c.repeats;
+      prev.joined = prev.joined || c.joined;
       c.follow.forEach((f, i) => { if (f) prev.follow[i] = f; });
     }
     return [...byKey.values()];
@@ -575,6 +583,69 @@
    * typing: false for a finished search, 'live' while keys are being pressed, 'paused' after a pause.
    * Returns { word, length, chars, start, end, typos, pieces } or null.
    */
+  // ---------- Words written together ----------
+  // Pack phrases that were checked against large word lists in eight languages (tests/make_joined.js)
+  // also count when glued to other words: "hercurvybunsgym". The checked list is joined.js.
+  // Exact letters only, inside one run without spaces, repeated letters allowed. Words people add
+  // themselves stay whole-word only, so "ball" never closes "football".
+  function joinedKey(text) {
+    let out = '';
+    for (const ch of normalize(text)) {
+      if (!LETTER.test(ch)) continue;
+      if (out[out.length - 1] !== ch) out += ch;
+    }
+    return out;
+  }
+
+  // Each run of characters without spaces, as letters (number and symbol stand-ins read as letters,
+  // other symbols skipped, repeated letters collapsed), remembering where each letter came from.
+  // A 1 or | can stand for i or l, so a run with one is read both ways.
+  function joinedRuns(chars, o) {
+    const runs = [];
+    for (const pick of [0, 1]) {
+      let s = '', at = [], twoWays = false;
+      const flush = () => { if (s) runs.push({ s, at }); s = ''; at = []; };
+      for (let i = 0; i < chars.length; i++) {
+        const ch = chars[i];
+        if (/\s/.test(ch)) { flush(); continue; }
+        let l = LETTER.test(ch) ? ch : '';
+        if (!l && o.leet && LEET[ch] !== undefined) {
+          if (LEET[ch].length > 1) twoWays = true;
+          l = LEET[ch][Math.min(pick, LEET[ch].length - 1)];
+        }
+        if (!l) continue;
+        if (s[s.length - 1] === l) { at[at.length - 1][1] = i + 1; continue; }
+        s += l; at.push([i, i + 1]);
+      }
+      flush();
+      if (!twoWays) break;
+    }
+    return runs;
+  }
+
+  function findJoined(chars, compiled, o, allowedCompiled, typing) {
+    let runs = null, longest = 0, mask;
+    for (const kw of compiled) {
+      if (!kw.joined) continue;
+      if (!runs) {
+        runs = joinedRuns(chars, o);
+        for (const r of runs) longest = Math.max(longest, r.s.length);
+      }
+      if (kw.joined.length > longest) continue;
+      for (const r of runs) {
+        for (let at = r.s.indexOf(kw.joined); at !== -1; at = r.s.indexOf(kw.joined, at + 1)) {
+          const start = r.at[at][0], end = r.at[at + kw.joined.length - 1][1];
+          // While typing, a match at the very end may still be part of a longer word.
+          if (typing && end >= chars.length) continue;
+          if (mask === undefined) mask = allowedCompiled && allowedCompiled.length ? allowedMask(chars, allowedCompiled, o, true) : null;
+          if (mask) { let inside = true; for (let x = start; x < end; x++) if (!mask[x]) { inside = false; break; } if (inside) continue; }
+          return { word: kw.word, length: kw.joined.length, lastWord: kw.joined.length, chars, start, end, typos: 0, joined: true };
+        }
+      }
+    }
+    return null;
+  }
+
   function findBlocked(text, compiled, options, endIsBoundary = true, allowedCompiled = null, typing = false) {
     if (!compiled || !compiled.length) return null;
     const o = Object.assign({}, DEFAULT_OPTIONS, options);
@@ -582,9 +653,11 @@
     const hit = searchChars(chars, compiled, o, endIsBoundary, allowedCompiled, typing);
     if (hit) return hit;
     const glued = gluePieces(chars);
-    if (!glued) return null;
-    const gluedHit = searchChars(glued, compiled, o, endIsBoundary, allowedCompiled, typing);
-    return gluedHit ? Object.assign(gluedHit, { pieces: true }) : null;
+    if (glued) {
+      const gluedHit = searchChars(glued, compiled, o, endIsBoundary, allowedCompiled, typing);
+      if (gluedHit) return Object.assign(gluedHit, { pieces: true });
+    }
+    return findJoined(chars, compiled, o, allowedCompiled, typing);
   }
 
   /** Which allowed phrase (if any) appears in `text`. For the settings page. */
@@ -709,6 +782,7 @@
     MIN_FUZZY_LETTERS,
     compileWord,
     compileWords,
+    joinedKey,
     wordKey,
     findBlocked,
     gluePieces,

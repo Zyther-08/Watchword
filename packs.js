@@ -11,6 +11,15 @@
 // their own: "bunda" is also Indonesian for mother and Czech for jacket.
 const BODY = ['ass', 'ahh', 'booty', 'butt', 'bum', 'bunda', 'culo'];
 const combos = (firsts, seconds) => firsts.flatMap(a => seconds.map(b => `+${a} ${b}`));
+// Words people glue onto short explicit words ("freeporn", "nudepics"). Short words on their own
+// would also match inside innocent words when written together, so only these pairings are added,
+// and tools/make_joined.js checks each pairing like any other phrase.
+const GLUE_BEFORE = ['free', 'hot', 'best', 'real', 'amateur', 'hd', 'her', 'my', 'watch', 'new', 'top', 'gym', 'tiktok',
+  'insta', 'leaked', 'sexy'];
+const GLUE_AFTER = ['videos', 'video', 'pics', 'photos', 'clips', 'sites', 'site', 'hd', 'movies', 'gifs', 'tiktok', 'leaks',
+  'girls', 'girl', 'women', 'selfie', 'snap', 'stars', 'star', 'hub', 'tube', 'free', 'games', 'comics', 'stories', 'chat',
+  'cams', 'gym'];
+const glued = bases => [...combos(GLUE_BEFORE, bases), ...combos(bases, GLUE_AFTER)];
 const HER_ADJ = ['juicy', 'thick', 'thicc', 'phat', 'big', 'fat', 'soft', 'round', 'nice', 'tight', 'jiggly', 'huge', 'curvy',
   'perfect', 'bouncy', 'massive', 'plump', 'sexy', 'wide', 'fine', 'stinky', 'smelly', 'sweaty', 'musky'];
 const GYM_CLOTHES = ['leggings', 'yoga pants', 'gym clothes', 'gym shorts', 'tights', 'spandex', 'gym leggings'];
@@ -24,7 +33,8 @@ const PEOPLE = ['girl', 'gurl', 'woman', 'women', 'lady', 'ladies', 'chick', 'ba
 const BODY_SLANG = [
   ...combos(['juicy', 'thick', 'thicc', 'phat', 'caked up'], BODY),
   ...combos(['caked up', 'thick', 'thicc'], PEOPLE),
-  '+slim thick', '+she caked up', '+shes caked up',
+  '+slim thick', '+she caked up', '+shes caked up', '+her caked up',
+  ...combos(['caked up', 'thicc', 'phat'], ['body', 'bod', 'figure', 'physique']),
   // Not "her butt" or "her bum" on their own: parents search "rash on her bum".
   ...combos(['her'], ['ass', 'ahh', 'booty', 'bunda', 'culo']),
   '+big booty', '+fat booty', '+nice ass', '+bubble butt',
@@ -107,7 +117,8 @@ globalThis.WORD_PACKS = [
     words: ['~porn', 'porno', '~pornography', '~porn star', '~pron', '~xxx', '~nsfw', '~smut', '~lewd', 'horny',
       '~nude', '~nudity', 'naked', '~topless', '~sexy', 'erotic', '~erotica', '~softcore', '~hentai', '~rule 34',
       '~r34', '~x rated', '~sex video', '~sex tape', 'sexting', '~sex chat', '~sex cam', '~cam girl', '~cam boy',
-      '~cam model', '~striptease', '~strip club', '~lap dance']
+      '~cam model', '~striptease', '~strip club', '~lap dance',
+      ...glued(['porn', 'nude', 'nudes', 'naked', 'sexy'])]
   },
   {
     id: 'acts',
@@ -126,7 +137,8 @@ globalThis.WORD_PACKS = [
     checked: true,
     words: ['~fetish', 'kinky', '~bdsm', 'bondage', '~femdom', 'findom', '~dominatrix', '~cuckold', 'spank',
       'spanking', '~voyeur', '~upskirt', '~down blouse', '~golden shower', '~feet pics', '~ahegao', '~futanari',
-      '~ecchi', '~yaoi', '~milf', '~dilf', '~gilf', '~pawg', '~bbw', '+butt crush', '+butt crushing', ...KINK_PHRASES]
+      '~ecchi', '~yaoi', '~milf', '~dilf', '~gilf', '~pawg', '~bbw', '+butt crush', '+butt crushing', ...KINK_PHRASES,
+      ...glued(['milf'])]
   },
   {
     id: 'stories',
@@ -142,7 +154,8 @@ globalThis.WORD_PACKS = [
     about: 'Slang that is almost never used innocently, including phrases like “juicy ahh”, “her booty” and “caked up girl”.',
     checked: true,
     words: ['~boob', 'boobie', 'titty', '~titties', '~tiddies', '~butthole', '~ass hole', '~ass hol', '~camel toe', 'boner', '~schlong',
-      '~ballsack', '~nutsack', '~twat', '~cunt', '~clit', '~coochie', '~punani', 'vag', 'belfie', ...BODY_SLANG]
+      '~ballsack', '~nutsack', '~twat', '~cunt', '~clit', '~coochie', '~punani', 'vag', 'belfie', ...BODY_SLANG,
+      ...glued(['boobs'])]
   },
   {
     id: 'sites',

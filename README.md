@@ -13,6 +13,8 @@ Closes the tab when someone searches for a word you've blocked, on Google, Bing,
 - **Optional lock**, in one of two ways. Once locked, nobody can remove blocked words or sites, turn off ≈, or switch off a protection without unlocking; adding new words and sites always works.
   - **Typing challenge (to lock yourself):** unlocking means typing about 10, 20 or 30 minutes of fresh random text by hand, in one sitting. Pasting doesn't work, the text is new every time, and a minute without typing (or leaving the page) starts over. There's nothing to write down or keep, so there's no way to let yourself back in early.
   - **Password (only if someone else holds it):** use this only when a person you trust sets and keeps the password, so you never know it. A password you set yourself isn't a real lock, since you could copy it or undo it and use it in a weak moment.
+- **Glued-together searches are caught too**: pack phrases also count when written without spaces or glued to other words ("freevideos" style), using only phrases checked against large word lists in eight languages, so ordinary words stay open. Words you add yourself still count only as whole words.
+- **Word packs keep themselves up to date**: after an update, packs you've added get any new words automatically. A word you removed on purpose isn't added back.
 - **A note to yourself**: write down why you set Watchword up. When it closes a search, a calm page shows your own words instead of leaving you on a blank tab.
 - **Report a wrong result** from the Try it box: it opens your own email with the search filled in, so missed searches and wrong blocks can be fixed for everyone. Nothing is sent unless you send it.
 - Free, no account, nothing sent anywhere. See the [privacy policy](PRIVACY.md).

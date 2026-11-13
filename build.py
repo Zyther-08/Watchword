@@ -6,7 +6,7 @@
 #   dist/watchword-selftest.zip the local self-test page (not part of the extension)
 import json, os, zipfile
 
-FILES = ['core.js', 'packs.js', 'challenge.js', 'background.js', 'content.js', 'options.html', 'options.css',
+FILES = ['joined.js', 'core.js', 'packs.js', 'challenge.js', 'background.js', 'content.js', 'options.html', 'options.css',
          'options.js', 'guide.html', 'guide.css', 'guide.js', 'removal.html', 'removal.js', 'closed.html', 'closed.js', 'README.md', 'LICENSE', 'PRIVACY.md',
          '_locales/en/messages.json', 'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-48.png', 'icons/icon-128.png']
 here = os.path.dirname(os.path.abspath(__file__))
@@ -20,7 +20,7 @@ def edge(m):
 
 def firefox(m):
     m = json.loads(json.dumps(m))
-    m['background'] = {'scripts': ['core.js', 'background.js']}
+    m['background'] = {'scripts': ['joined.js', 'core.js', 'packs.js', 'background.js']}
     return m
 
 def write(name, m, files):

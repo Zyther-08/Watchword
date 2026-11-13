@@ -2,7 +2,7 @@
 'use strict';
 
 if (typeof importScripts === 'function' && typeof Watchword === 'undefined') {
-  importScripts('core.js');
+  importScripts('joined.js', 'core.js', 'packs.js');
 }
 const SG = globalThis.Watchword;
 
@@ -189,6 +189,43 @@ function applySafeSearch() {
   return ruleQueue;
 }
 
+// ---------- Keep added word packs up to date ----------
+// "Add word packs" copies a pack's words into the settings. After an update or a browser start,
+// packs the user has added also get the words and sites added to them since. Only additions,
+// which never need unlocking. What the packs offered before is remembered (packSeen), so a word
+// the user removed on purpose isn't added back.
+async function syncPacks() {
+  const packs = globalThis.WORD_PACKS;
+  if (!packs) return;
+  const raw = (await chrome.storage.local.get('settings')).settings;
+  if (!raw || !Array.isArray(raw.words)) return;
+  const words = raw.words.filter(w => typeof w === 'string');
+  const sites = Array.isArray(raw.sites) ? raw.sites.filter(x => typeof x === 'string') : [];
+  const have = new Set(words.map(SG.wordKey));
+  const seen = new Set(Array.isArray(raw.packSeen) ? raw.packSeen : []);
+  let added = 0;
+  for (const pack of packs) {
+    const keys = pack.words.map(SG.wordKey);
+    // A pack counts as added once a good share of its words are in the list.
+    if (keys.filter(k => have.has(k)).length < Math.min(15, Math.ceil(keys.length / 2))) continue;
+    pack.words.forEach((w, i) => {
+      const k = keys[i];
+      if (!k || have.has(k) || seen.has(k)) return;
+      words.push(w); have.add(k); added++;
+    });
+    for (const site of pack.sites || []) {
+      if (!sites.includes(site) && !seen.has('site:' + site)) { sites.push(site); added++; }
+    }
+  }
+  const nowSeen = new Set(seen);
+  for (const pack of packs) {
+    for (const w of pack.words) nowSeen.add(SG.wordKey(w));
+    for (const site of pack.sites || []) nowSeen.add('site:' + site);
+  }
+  if (!added && nowSeen.size === seen.size) return;
+  await chrome.storage.local.set({ settings: Object.assign({}, raw, { words, sites, packSeen: [...nowSeen] }) });
+}
+
 // ---------- Lifecycle ----------
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !changes.settings) return;
@@ -198,12 +235,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 chrome.runtime.onInstalled.addListener(details => {
+  syncPacks().catch(e => console.warn('Watchword: pack update failed', e));
   applySafeSearch();
   sweepOpenTabs();
   if (details.reason === 'install') chrome.runtime.openOptionsPage();
 });
 
 chrome.runtime.onStartup.addListener(() => {
+  syncPacks().catch(e => console.warn('Watchword: pack update failed', e));
   applySafeSearch();
   sweepOpenTabs();
 });

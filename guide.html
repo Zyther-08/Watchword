@@ -83,7 +83,7 @@
         </li>
         <li>
           <strong>Turn on encryption.</strong>
-          For <em>DNS over HTTPS</em>, choose <em>On (manual template)</em> and enter the secure DNS address <code>https://family.cloudflare-dns.com/dns-query</code>. If your Windows only offers <em>On (automatic template)</em>, choose that. Turn <em>Fallback to plaintext</em> off.
+          For <em>DNS over HTTPS</em>, choose <em>On (manual template)</em> and enter the secure DNS address <code>https://family.cloudflare-dns.com/dns-query</code>. If your Windows only offers <em>On (automatic template)</em>, choose <em>Off</em> instead: Windows only knows a short list of services, and this filter isn't on it. Turn <em>Fallback to plaintext</em> on, so the computer still asks the filter if the encrypted connection can't be reached, instead of loading nothing at all.
         </li>
         <li>
           <strong>Do the same for IPv6.</strong>
@@ -102,7 +102,7 @@
         <li>
           <strong>Edge.</strong>
           <span class="trail"><span>edge://settings</span><span>search “secure DNS”</span></span>
-          Turn on <em>Use secure DNS</em>, pick <em>Choose a service provider</em>, and enter the secure DNS address.
+          Turn on <em>Use secure DNS</em>, pick <em>Choose a service provider</em>, and enter the secure DNS address. If the setting is greyed out because the browser is “managed by your organization”, skip this: that's the Watchword lock, and Edge then uses the computer's filter from step 1.
         </li>
         <li>
           <strong>Chrome.</strong>
@@ -112,7 +112,7 @@
         <li>
           <strong>Firefox.</strong>
           <span class="trail"><span>Settings</span><span>Privacy &amp; Security</span><span>DNS over HTTPS</span></span>
-          Choose <em>Max Protection</em>, set the provider to <em>Custom</em>, and enter the secure DNS address.
+          Choose <em>Custom</em>, set <em>Choose provider</em> to <em>Custom</em>, and enter the secure DNS address. Leave <em>Always warn me if secure DNS isn't available</em> off, so pages still load through the computer's filter if this one can't be reached. In older Firefox, choose <em>Increased Protection</em> instead.
         </li>
       </ol>
 
@@ -132,7 +132,7 @@
           Ideally to someone you trust. If there's no one, keep it written down somewhere inconvenient, away from the computer.
         </li>
       </ol>
-      <p class="note">Coming once Watchword is on the Edge store: a setup file for this computer that makes Watchword required in Edge, so it can't be switched off or removed without the administrator password.</p>
+      <p class="note">To stop Watchword itself being removed from the browser, see <a class="link" href="removal.html">Stop Watchword being removed</a>.</p>
     </section>
 
     <!-- Android -->
