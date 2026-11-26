@@ -453,3 +453,16 @@ a.removal:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
   background: var(--pine-soft);
   border-radius: 999px;
 }
+
+/* Back up and restore */
+.hint.small { font-size: .9rem; margin: .5rem 0 0; }
+.restore-preview {
+  margin-top: .9rem;
+  padding: .9rem 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.restore-preview p { margin: 0 0 .6rem; }
+.restore-preview .muted { color: var(--slate); }
+.restore-preview .lock-row { margin-top: .2rem; }

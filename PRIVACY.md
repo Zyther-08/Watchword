@@ -1,6 +1,6 @@
 # Watchword privacy policy
 
-*Effective 13 October 2026*
+*Effective 24 November 2026*
 
 Watchword is a free browser extension by the Watchword Project. It closes the tab when you search for a word you've blocked. This page explains exactly what it does with your information. The short version: **nothing leaves your computer.**
 
@@ -19,6 +19,10 @@ These are saved in your browser's extension storage, on your own computer only:
 - your note to yourself, if you write one, which is shown on your own screen when a search is closed
 
 They are not synced to other devices or sent anywhere. Removing Watchword from your browser deletes them.
+
+## Backups
+
+The settings page can save a backup file with your blocked words, blocked sites, settings, note and lock (the password lock is saved the same way as above, as a salted hash only). The file is saved to your own device by your browser, and only when you ask for it. Watchword sends it nowhere and keeps no copy. The words in the file are encoded so they don't show if the file is opened, but this isn't encryption, so keep the file somewhere private. Restoring reads the file on your own device.
 
 ## What Watchword looks at
 

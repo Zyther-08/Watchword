@@ -30,10 +30,10 @@
 
     <section aria-labelledby="words-h">
       <h2 id="words-h">Blocked words</h2>
-      <p class="hint">A word only counts when it stands on its own, so blocking “ass” leaves “pass” and “provpass” alone. It's still caught when it's split up: “b.a.l.l”, “b_all”, “b?all” and “b all” are all treated as “ball”.</p>
+      <p class="hint">A word only counts when it stands on its own, so blocking “ass” leaves “pass” and “provpass” alone. It's still caught when it's split up: “b.a.l.l”, “b_all”, “b?all” and “b all” are all treated as “ball”. To add several at once, separate them with commas, or paste a list with one on each line.</p>
       <form id="word-form" class="adder">
         <label for="word-input" class="sr-only">Word or phrase to block</label>
-        <input id="word-input" type="text" autocomplete="off" spellcheck="false" placeholder="Add a word or phrase (use commas to add several)">
+        <input id="word-input" type="text" autocomplete="off" spellcheck="false" placeholder="Add a word or phrase, or paste a list">
         <button class="btn primary" type="submit">Block</button>
       </form>
       <p id="word-note" class="form-note" role="status"></p>
@@ -69,10 +69,10 @@
 
     <section aria-labelledby="sites-h">
       <h2 id="sites-h">Blocked sites</h2>
-      <p class="hint">Any tab that opens one of these sites, or any page on it, is closed.</p>
+      <p class="hint">Any tab that opens one of these sites, or any page on it, is closed. To add several at once, separate them with commas or spaces, or paste a list.</p>
       <form id="site-form" class="adder">
         <label for="site-input" class="sr-only">Site to block</label>
-        <input id="site-input" type="text" autocomplete="off" spellcheck="false" placeholder="example.com">
+        <input id="site-input" type="text" autocomplete="off" spellcheck="false" placeholder="example.com, or paste a list">
         <button class="btn primary" type="submit">Block site</button>
       </form>
       <p id="site-note" class="form-note" role="status"></p>
@@ -146,6 +146,19 @@
       <h2 id="lock-h">Lock</h2>
       <p class="hint">This lock protects your settings. To stop Watchword itself being removed, see <a class="link" href="removal.html">Stop Watchword being removed</a>.</p>
       <div id="lock-area" class="lock-area"></div>
+    </section>
+
+    <section aria-labelledby="backup-h">
+      <h2 id="backup-h">Back up and restore</h2>
+      <p class="hint">Save your words, sites, settings, note and lock to a file. Restore it in another browser, on another computer, or here if something goes wrong. Restoring only ever adds: it never removes a word or site or switches a protection off, so it works even while locked.</p>
+      <div class="lock-row">
+        <button id="backup-save" type="button" class="btn primary">Save a backup</button>
+        <button id="backup-open" type="button" class="btn">Restore from a backup</button>
+        <input id="backup-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div id="restore-preview" class="restore-preview" hidden></div>
+      <p id="backup-note" class="form-note" role="status"></p>
+      <p class="hint small">The file stays on your device and Watchword sends nothing. The words in it are encoded so they don't show if the file is opened, but that isn't encryption: keep it somewhere private.</p>
     </section>
 
     <footer class="foot">

@@ -16,6 +16,8 @@ Closes the tab when someone searches for a word you've blocked, on Google, Bing,
 - **Glued-together searches are caught too**: pack phrases also count when written without spaces or glued to other words ("freevideos" style), using only phrases checked against large word lists in eight languages, so ordinary words stay open. Words you add yourself still count only as whole words.
 - **Word packs keep themselves up to date**: after an update, packs you've added get any new words automatically. A word you removed on purpose isn't added back.
 - **A note to yourself**: write down why you set Watchword up. When it closes a search, a calm page shows your own words instead of leaving you on a blank tab.
+- **Back up and restore**: save your words, sites, settings, note and lock to a file, then restore it in another browser or on another computer instead of typing everything again. Restoring only ever adds: it never removes a word or site or switches a protection off, so a backup can't be used to get around a lock. The words in the file are encoded so they don't show if it's opened.
+- **Paste a list** into the word or site box to add many at once, one per line or separated by commas.
 - **Report a wrong result** from the Try it box: it opens your own email with the search filled in, so missed searches and wrong blocks can be fixed for everyone. Nothing is sent unless you send it.
 - Free, no account, nothing sent anywhere. See the [privacy policy](PRIVACY.md).
 
@@ -62,7 +64,7 @@ If the settings page shows a banner asking for access, click **Allow access**.
 
 ## Updating to a new version
 
-Your blocked words and settings are kept as long as you don't remove the extension. Store copies update by themselves; these steps are for copies installed from source.
+Your blocked words and settings are kept as long as you don't remove the extension. Before removing it or moving to another browser, use **Save a backup** under *Back up and restore* on the settings page. Store copies update by themselves; these steps are for copies installed from source.
 
 - **Chrome or Edge:** extract the new zip into the *same* watchword folder and replace the old files, then click the reload arrow under Watchword on the extensions page.
 - **Firefox:** sign the new version the same way and install the new `.xpi` over the old one. Bump the version number in `manifest.json` first, because Mozilla won't sign the same version twice.

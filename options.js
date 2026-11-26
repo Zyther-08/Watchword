@@ -65,20 +65,21 @@ function needsUnlock() {
 }
 
 // ---------- Words ----------
-function addWords(text) {
+// Adds words to a list (the real one, or a copy when previewing a restore).
+function addWordList(list, items) {
   let added = 0;
   let skipped = 0;
-  for (const part of String(text).split(/[,\n]/)) {
-    const raw = part.trim();
+  for (const item of items) {
+    const raw = String(item).trim();
     if (!raw) continue;
     const key = SG.wordKey(raw);
     if (!key) { skipped++; continue; }
-    const index = settings.words.findIndex(w => SG.wordKey(w) === key);
+    const index = list.findIndex(w => SG.wordKey(w) === key);
     if (index === -1) {
-      settings.words.push(raw);
+      list.push(raw);
       added++;
-    } else if (fuzzyActive(raw) && !fuzzyActive(settings.words[index])) {
-      settings.words[index] = prefixOf(raw) + SG.parseWord(settings.words[index]).text;
+    } else if (fuzzyActive(raw) && !fuzzyActive(list[index])) {
+      list[index] = prefixOf(raw) + SG.parseWord(list[index]).text;
       added++;
     } else {
       skipped++;
@@ -87,16 +88,42 @@ function addWords(text) {
   return { added, skipped };
 }
 
+function addWords(text) {
+  return addWordList(settings.words, String(text).split(/[,\n\r\t]/));
+}
+
+// Pasting a list keeps its line breaks: each line becomes its own word, separated by commas.
+// List markers like "- ", "• " or "1. " are dropped.
+function acceptPastedLists(input, noteId, one, many) {
+  input.addEventListener('paste', e => {
+    const text = e.clipboardData && e.clipboardData.getData('text');
+    if (!text || !/[\r\n\t]/.test(text.trim())) return;
+    e.preventDefault();
+    const items = text.split(/[\r\n\t]+/)
+      .map(line => line.replace(/^\s*(?:[-*\u2022\u00b7]|\d{1,3}[.)])\s+/, '').trim())
+      .filter(Boolean);
+    const before = input.value.slice(0, input.selectionStart).trim();
+    const lead = before && !before.endsWith(',') ? ', ' : '';
+    input.setRangeText(lead + items.join(', '), input.selectionStart, input.selectionEnd, 'end');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    note(noteId, `Pasted ${plural(items.length, one, many)}. Press the button to add them.`, false, 8000);
+  });
+}
+acceptPastedLists($('word-input'), 'word-note', 'word', 'words');
+acceptPastedLists($('site-input'), 'site-note', 'site', 'sites');
+
 $('word-form').addEventListener('submit', async e => {
   e.preventDefault();
   const input = $('word-input');
   const { added, skipped } = addWords(input.value);
   if (added) {
     input.value = '';
-    note('word-note', `Blocked ${plural(added, 'word', 'words')}.`);
+    note('word-note', `Blocked ${plural(added, 'word', 'words')}.` +
+      (skipped ? ` ${plural(skipped, 'other was', 'others were')} already blocked.` : ''), false, 6000);
     await save();
   } else if (skipped) {
-    note('word-note', 'That word is already blocked, or has no letters in it.', true);
+    note('word-note', skipped === 1 ? 'That word is already blocked, or has no letters in it.'
+      : 'Those words are already blocked.', true);
   }
 });
 
@@ -292,13 +319,28 @@ $('fuzzy-all-off').addEventListener('click', async () => {
 $('site-form').addEventListener('submit', async e => {
   e.preventDefault();
   const input = $('site-input');
-  const site = SG.cleanSite(input.value);
-  if (!site) { note('site-note', 'Enter a site like example.com.', true); return; }
-  if (settings.sites.includes(site)) { note('site-note', `${site} is already blocked.`, true); return; }
-  settings.sites.push(site);
-  input.value = '';
-  note('site-note', `Blocked ${site}.`);
-  await save();
+  const parts = input.value.split(/[\s,;]+/).filter(Boolean);
+  if (!parts.length) return;
+  const added = [];
+  const bad = [];
+  let already = 0;
+  for (const part of parts) {
+    const site = SG.cleanSite(part);
+    if (!site) bad.push(part);
+    else if (settings.sites.includes(site)) already++;
+    else { settings.sites.push(site); added.push(site); }
+  }
+  if (parts.length === 1) {
+    if (bad.length) { note('site-note', 'Enter a site like example.com.', true); return; }
+    if (already) { note('site-note', `${SG.cleanSite(parts[0])} is already blocked.`, true); return; }
+  }
+  // Anything that isn't a site stays in the box so it can be fixed.
+  input.value = bad.join(', ');
+  let text = added.length === 1 ? `Blocked ${added[0]}.` : added.length ? `Blocked ${plural(added.length, 'site', 'sites')}.` : '';
+  if (already) text += already === 1 ? ' One was already blocked.' : ` ${already} were already blocked.`;
+  if (bad.length) text += ` ${bad.length === 1 ? "One isn't" : `${bad.length} aren't`} a site, so ${bad.length === 1 ? "it's" : "they're"} left in the box.`;
+  note('site-note', text.trim(), !added.length, 8000);
+  if (added.length) await save();
 });
 
 function renderSites() {
@@ -721,6 +763,209 @@ async function saveNote() {
   note('note-note', text ? 'Saved. It shows whenever Watchword closes a search.' : 'Note removed.');
 }
 
+// ---------- Back up and restore ----------
+// A backup is a file the person keeps. Restoring only ever adds: words and sites, protections
+// switched on, and a note or lock only where none is set yet. So a backup can't be used to get
+// words out of a locked copy, and restoring never needs unlocking.
+const BACKUP_FORMAT = 1;
+const BACKUP_MAX_BYTES = 2 * 1024 * 1024;
+const BACKUP_MAX_ITEMS = 20000;
+// Which way is stricter for options that aren't protections. A restore only moves that way.
+const STRICTER = { helpPhrases: false, hideList: true };
+let pendingRestore = null;
+
+function encodeText(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function decodeText(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+function makeBackup() {
+  const data = {
+    words: settings.words, sites: settings.sites, options: settings.options,
+    note: settings.note || '', lock: settings.lock, packSeen: settings.packSeen
+  };
+  return {
+    app: 'Watchword',
+    type: 'backup',
+    format: BACKUP_FORMAT,
+    made: new Date().toISOString(),
+    version: chrome.runtime.getManifest().version,
+    about: "A Watchword backup. Restore it from the Back up and restore section of Watchword's settings. The words are encoded so they don't show when this file is opened. That isn't encryption, so keep the file private.",
+    words: settings.words.length,
+    sites: settings.sites.length,
+    data: encodeText(JSON.stringify(data))
+  };
+}
+
+function backupFileName() {
+  const d = new Date();
+  const two = n => String(n).padStart(2, '0');
+  return `watchword-backup-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}.json`;
+}
+
+$('backup-save').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(makeBackup(), null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = h('a', { href: url, download: backupFileName(), hidden: true });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  note('backup-note', 'Backup saved to your downloads. Keep it somewhere private.', false, 10000);
+});
+
+// Reads a backup file's text. Throws an Error whose message is shown to the person.
+function readBackup(text) {
+  const notBackup = "That file isn't a Watchword backup. Choose the .json file saved from this page.";
+  let file;
+  try { file = JSON.parse(text); } catch (e) { throw new Error(notBackup); }
+  if (!file || file.app !== 'Watchword' || file.type !== 'backup') throw new Error(notBackup);
+  if (Number(file.format) > BACKUP_FORMAT) throw new Error('That backup was made by a newer version of Watchword. Update Watchword, then try again.');
+  let raw;
+  try { raw = JSON.parse(decodeText(String(file.data))); } catch (e) { raw = null; }
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.words)) throw new Error('That backup looks damaged, so nothing was restored.');
+  const s = SG.mergeSettings(raw);
+  const options = {};
+  for (const key of Object.keys(SG.DEFAULT_OPTIONS)) {
+    if (raw.options && typeof raw.options[key] === 'boolean') options[key] = raw.options[key];
+  }
+  return {
+    made: Date.parse(file.made) || null,
+    version: typeof file.version === 'string' ? file.version.slice(0, 20) : '',
+    words: s.words.filter(w => w.length <= 200).slice(0, BACKUP_MAX_ITEMS),
+    sites: [...new Set(s.sites.slice(0, BACKUP_MAX_ITEMS).map(SG.cleanSite).filter(Boolean))],
+    options,
+    note: s.note.trim(),
+    lock: s.lock,
+    packSeen: s.packSeen.filter(k => k.length <= 260).slice(0, BACKUP_MAX_ITEMS * 2)
+  };
+}
+
+// Works out what restoring would change, on a copy. Nothing is saved here.
+function planRestore(b) {
+  const words = settings.words.slice();
+  const addedWords = addWordList(words, b.words).added;
+  const sites = settings.sites.slice();
+  let addedSites = 0;
+  for (const site of b.sites) if (!sites.includes(site)) { sites.push(site); addedSites++; }
+  const options = Object.assign({}, settings.options);
+  let protections = 0;
+  let otherOptions = 0;
+  for (const [key, value] of Object.entries(b.options)) {
+    if (options[key] === value) continue;
+    const protective = SG.PROTECTIVE_OPTIONS.includes(key);
+    const stricter = protective ? true : SG.LOOSENING_OPTIONS.includes(key) ? false : STRICTER[key];
+    if (stricter !== undefined && value !== stricter) continue;
+    options[key] = value;
+    if (protective) protections++; else otherOptions++;
+  }
+  const current = (settings.note || '').trim();
+  const addNote = !current && !!b.note;
+  const addLock = !settings.lock && !!b.lock;
+  const packSeen = [...new Set([...settings.packSeen, ...b.packSeen])];
+  return {
+    next: Object.assign({}, settings, {
+      words, sites, options, packSeen,
+      note: addNote ? b.note : settings.note,
+      lock: addLock ? b.lock : settings.lock
+    }),
+    addedWords, addedSites, protections, otherOptions, addNote, addLock,
+    noteKept: !!current && !!b.note && b.note !== current,
+    lockKept: !!settings.lock && !!b.lock && JSON.stringify(settings.lock) !== JSON.stringify(b.lock),
+    // Which pack words were already offered (packSeen) is merged too, but isn't a change on its own.
+    changes: addedWords + addedSites + protections + otherOptions + (addNote ? 1 : 0) + (addLock ? 1 : 0)
+  };
+}
+
+function listJoin(parts) {
+  if (parts.length < 2) return parts.join('');
+  return parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+}
+
+function showRestorePreview() {
+  const box = $('restore-preview');
+  if (!pendingRestore) { box.hidden = true; box.replaceChildren(); return; }
+  const b = pendingRestore;
+  const plan = planRestore(b);
+  const from = b.made ? new Date(b.made).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const about = `This backup${from ? ` is from ${from}` : ''}${b.version ? `${from ? ',' : ''} made with Watchword ${b.version}` : ''}. ` +
+    `It has ${plural(b.words.length, 'word', 'words')} and ${plural(b.sites.length, 'site', 'sites')}.`;
+
+  const adds = [];
+  if (plan.addedWords) adds.push(plural(plan.addedWords, 'word', 'words'));
+  if (plan.addedSites) adds.push(plural(plan.addedSites, 'site', 'sites'));
+  if (plan.addNote) adds.push('your note');
+  if (plan.addLock) adds.push(b.lock.type === 'typing' ? 'the typing challenge lock' : 'the password lock');
+  const parts = [];
+  if (adds.length) parts.push(`adds ${listJoin(adds)}`);
+  if (plan.protections) parts.push(`switches on ${plural(plan.protections, 'protection', 'protections')}`);
+  let what = parts.length ? `Restoring ${parts.join(', and ')}. Nothing is removed or switched off.`
+    : plan.changes ? 'Restoring brings back a few settings. Nothing is removed or switched off.'
+    : 'Everything in this backup is already here, so there is nothing to restore.';
+  const kept = [];
+  if (plan.noteKept) kept.push('Your current note stays as it is.');
+  if (plan.lockKept) kept.push('The lock already set here stays as it is.');
+
+  box.replaceChildren(...[
+    h('p', { class: 'muted' }, about),
+    h('p', {}, what, kept.length ? ' ' + kept.join(' ') : ''),
+    plan.addLock && b.lock.type !== 'typing'
+      ? h('p', { class: 'muted' }, "After restoring, changes that need unlocking need the backup's password. If someone else keeps it, you'll need them.")
+      : null,
+    h('div', { class: 'lock-row' },
+      plan.changes ? h('button', { type: 'button', id: 'restore-go', class: 'btn primary', onclick: applyRestore }, 'Restore') : null,
+      h('button', { type: 'button', id: 'restore-cancel', class: 'btn', onclick: () => { pendingRestore = null; showRestorePreview(); } },
+        plan.changes ? 'Cancel' : 'Close')
+    )
+  ].filter(Boolean));
+  box.hidden = false;
+}
+
+async function applyRestore() {
+  if (!pendingRestore) return;
+  // Planned again against the current settings, in case they changed in another tab.
+  const plan = planRestore(pendingRestore);
+  pendingRestore = null;
+  showRestorePreview();
+  if (!plan.changes) { note('backup-note', 'Nothing to restore: everything is already here.'); return; }
+  settings = SG.mergeSettings(plan.next);
+  await save();
+  const done = [];
+  if (plan.addedWords) done.push(plural(plan.addedWords, 'word', 'words'));
+  if (plan.addedSites) done.push(plural(plan.addedSites, 'site', 'sites'));
+  note('backup-note', done.length ? `Restored. Added ${listJoin(done)}.` : 'Restored.', false, 10000);
+}
+
+$('backup-open').addEventListener('click', () => {
+  const input = $('backup-file');
+  input.value = '';
+  input.click();
+});
+
+$('backup-file').addEventListener('change', async e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';  // so choosing the same file again still works
+  if (!file) return;
+  pendingRestore = null;
+  showRestorePreview();
+  if (file.size > BACKUP_MAX_BYTES) { note('backup-note', 'That file is too big to be a Watchword backup.', true, 8000); return; }
+  try {
+    pendingRestore = readBackup(await file.text());
+    note('backup-note', '');
+    showRestorePreview();
+  } catch (err) {
+    note('backup-note', err.message, true, 10000);
+  }
+});
+
 function render() {
   renderStatus();
   renderNote();
@@ -731,6 +976,7 @@ function render() {
   renderToggles();
   renderImagePass();
   renderLock();
+  if (pendingRestore) showRestorePreview();
   runTest();
 }
 
