@@ -148,24 +148,30 @@ function forceParamRules(allowId, redirectId, urlRegex, key, value) {
   ];
 }
 
-function safeSearchRules() {
-  return [
-    ...forceParamRules(1, 2, '^https?://(www\\.)?google\\.[a-z.]+/search\\?', 'safe', 'active'),
-    ...forceParamRules(3, 4, '^https?://(www\\.|cn\\.)?bing\\.com/(images/|videos/)?search\\?', 'adlt', 'strict'),
-    ...forceParamRules(5, 6, '^https?://(html\\.|lite\\.)?duckduckgo\\.com/(html/?|lite/?)?\\?', 'kp', '1'),
-    {
+// SafeSearch on the search engines (rules 1 to 6), YouTube Restricted Mode (rule 7). Each has its own option.
+function safeSearchRules(options) {
+  const rules = [];
+  if (options.safeSearch) {
+    rules.push(
+      ...forceParamRules(1, 2, '^https?://(www\\.)?google\\.[a-z.]+/search\\?', 'safe', 'active'),
+      ...forceParamRules(3, 4, '^https?://(www\\.|cn\\.)?bing\\.com/(images/|videos/)?search\\?', 'adlt', 'strict'),
+      ...forceParamRules(5, 6, '^https?://(html\\.|lite\\.)?duckduckgo\\.com/(html/?|lite/?)?\\?', 'kp', '1'));
+  }
+  if (options.youtubeRestricted) {
+    rules.push({
       id: 7,
       priority: 1,
       action: {
         type: 'modifyHeaders',
-        requestHeaders: [{ header: 'YouTube-Restrict', operation: 'set', value: 'Strict' }]
+        requestHeaders: [{ header: 'YouTube-Restrict', operation: 'set', value: options.youtubeStrict ? 'Strict' : 'Moderate' }]
       },
       condition: {
         requestDomains: ['youtube.com', 'youtube-nocookie.com', 'youtubei.googleapis.com', 'youtube.googleapis.com'],
         resourceTypes: ['main_frame', 'sub_frame', 'xmlhttprequest']
       }
-    }
-  ];
+    });
+  }
+  return rules;
 }
 
 let ruleQueue = Promise.resolve();
@@ -176,9 +182,8 @@ function applySafeSearch() {
     try {
       await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: SAFE_RULE_IDS });
     } catch (e) { /* nothing to remove */ }
-    if (!settings.options.safeSearch) return;
     // One at a time, so a rule one browser doesn't support can't block the others.
-    for (const rule of safeSearchRules()) {
+    for (const rule of safeSearchRules(settings.options)) {
       try {
         await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
       } catch (e) {

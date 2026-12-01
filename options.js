@@ -513,6 +513,10 @@ function renderToggles() {
   document.querySelectorAll('[data-opt]').forEach(box => {
     box.checked = !!settings.options[box.dataset.opt];
   });
+  // The Strict level only matters while YouTube Restricted Mode is on.
+  const strict = document.querySelector('[data-opt="youtubeStrict"]');
+  strict.disabled = !settings.options.youtubeRestricted;
+  $('youtube-strict-row').classList.toggle('off', strict.disabled);
 }
 
 // ---------- Short image search pass ----------

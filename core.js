@@ -12,7 +12,9 @@
     plurals: true,     // blocking "ball" also blocks "balls"
     typing: true,      // close the tab while a blocked word is typed into a search box
     instantTyping: false, // short words close instantly too, even mid-word ("ass" in "assignment")
-    safeSearch: true,  // strict SafeSearch on Google/Bing/DuckDuckGo + YouTube Restricted Mode
+    safeSearch: true,  // strict SafeSearch on Google/Bing/DuckDuckGo
+    youtubeRestricted: true, // YouTube Restricted Mode, the Moderate level unless youtubeStrict is on
+    youtubeStrict: false,    // YouTube's Strict level: hides many more videos, some normal ones too
     noImageSearch: false, // send image search tabs to the normal results for the same search
     keepWindow: true,  // if the last tab is closed, open a new one so the window stays
     hideList: false,   // hide the word list on the settings page
@@ -39,7 +41,8 @@
   const LOOSENING_OPTIONS = [];
 
   // Options that make blocking stricter while ON. Turning one OFF needs the password.
-  const PROTECTIVE_OPTIONS = ['spaces', 'leet', 'plurals', 'typing', 'instantTyping', 'safeSearch', 'noImageSearch'];
+  const PROTECTIVE_OPTIONS = ['spaces', 'leet', 'plurals', 'typing', 'instantTyping', 'safeSearch',
+    'youtubeRestricted', 'youtubeStrict', 'noImageSearch'];
 
   // ---------------------------------------------------------------------------
   // Image search. When it's turned off, an image search page is swapped for the
@@ -120,12 +123,21 @@
   // The user's note to themselves, shown when a search is closed. Stays on this device.
   const NOTE_MAX = 600;
 
+  // Before 1.17.0, SafeSearch also switched YouTube Restricted Mode. Someone who had SafeSearch off
+  // keeps YouTube off too, instead of having it switched on by the update.
+  function mergeOptions(raw) {
+    const o = raw && typeof raw === 'object' ? raw : {};
+    const out = Object.assign({}, DEFAULT_OPTIONS, o);
+    if (typeof o.youtubeRestricted !== 'boolean' && o.safeSearch === false) out.youtubeRestricted = false;
+    return out;
+  }
+
   function mergeSettings(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
     return {
       words: Array.isArray(s.words) ? s.words.filter(w => typeof w === 'string') : [],
       sites: Array.isArray(s.sites) ? s.sites.filter(w => typeof w === 'string') : [],
-      options: Object.assign({}, DEFAULT_OPTIONS, s.options),
+      options: mergeOptions(s.options),
       lock: validLock(s.lock),
       note: typeof s.note === 'string' ? s.note.slice(0, NOTE_MAX) : '',
       // Pack words and sites already offered to this user (see syncPacks in background.js).

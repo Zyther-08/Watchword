@@ -466,3 +466,8 @@ a.removal:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
 .restore-preview p { margin: 0 0 .6rem; }
 .restore-preview .muted { color: var(--slate); }
 .restore-preview .lock-row { margin-top: .2rem; }
+
+/* A setting that belongs to the one above it */
+.toggle.sub { margin-left: 2.2rem; }
+.toggle.sub.off { opacity: .55; }
+@media (max-width: 480px) { .toggle.sub { margin-left: 1.2rem; } }
