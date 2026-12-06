@@ -91,8 +91,12 @@ async function inspect(tabId, url, frameId) {
     const { settings, compiled, allowed } = await getState();
     if (SG.checkUrl(url, compiled, settings, allowed)) { closeTab(tabId); return; }
     if (settings.options.noImageSearch) {
-      const target = SG.imageSearchRedirect(url, settings.options, await SG.loadImagePass());
+      const pass = await SG.loadImagePass();
+      if (webViewApplied !== !SG.imagePassActive(pass)) applySafeSearch();
+      const target = SG.imageSearchRedirect(url, settings.options, pass);
       if (target) redirectTab(tabId, target);
+    } else if (webViewApplied) {
+      applySafeSearch();
     }
   } catch (e) {
     console.error('Watchword:', e);
@@ -125,7 +129,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
 });
 
 // ---------- SafeSearch / YouTube Restricted Mode ----------
-const SAFE_RULE_IDS = [1, 2, 3, 4, 5, 6, 7];
+const SAFE_RULE_IDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 // Adds key=value to matching search URLs, unless it's already there.
 function forceParamRules(allowId, redirectId, urlRegex, key, value) {
@@ -148,12 +152,52 @@ function forceParamRules(allowId, redirectId, urlRegex, key, value) {
   ];
 }
 
-// SafeSearch on the search engines (rules 1 to 6), YouTube Restricted Mode (rule 7). Each has its own option.
-function safeSearchRules(options) {
+const GOOGLE_SEARCH = '^https?://(www\\.)?google\\.[a-z.]+/search\\?';
+// Google's text views: Web (14), Forums (18), News (12 or tbm=nws), Books (36 or tbm=bks), Places (1).
+const GOOGLE_TEXT_VIEW = '(udm=(14|18|12|36|1)|tbm=(nws|bks))';
+
+// With image search off, every Google search goes to the Web view (udm=14), with SafeSearch too if it's on.
+// Rules 8 and 11 let a search that already has both through (one for each order: a single pattern for
+// both is too big for Chrome), rule 9 adds only SafeSearch to a text view, rule 10 sends everything
+// else to the Web view.
+function googleWebViewRules(safe) {
   const rules = [];
+  if (safe) {
+    rules.push({
+      id: 8, priority: 3, action: { type: 'allow' },
+      condition: { regexFilter: `${GOOGLE_SEARCH}(.*&)?${GOOGLE_TEXT_VIEW}&(.*&)?safe=active(&|$)`, resourceTypes: ['main_frame'] }
+    }, {
+      id: 11, priority: 3, action: { type: 'allow' },
+      condition: { regexFilter: `${GOOGLE_SEARCH}(.*&)?safe=active&(.*&)?${GOOGLE_TEXT_VIEW}(&|$)`, resourceTypes: ['main_frame'] }
+    }, {
+      id: 9, priority: 2,
+      action: { type: 'redirect', redirect: { transform: { queryTransform: { addOrReplaceParams: [{ key: 'safe', value: 'active' }] } } } },
+      condition: { regexFilter: `${GOOGLE_SEARCH}(.*&)?${GOOGLE_TEXT_VIEW}(&|$)`, resourceTypes: ['main_frame'] }
+    });
+  } else {
+    rules.push({
+      id: 8, priority: 3, action: { type: 'allow' },
+      condition: { regexFilter: `${GOOGLE_SEARCH}(.*&)?${GOOGLE_TEXT_VIEW}(&|$)`, resourceTypes: ['main_frame'] }
+    });
+  }
+  const params = [{ key: 'udm', value: '14' }];
+  if (safe) params.push({ key: 'safe', value: 'active' });
+  rules.push({
+    id: 10, priority: 1,
+    action: { type: 'redirect', redirect: { transform: { queryTransform: { addOrReplaceParams: params, removeParams: ['tbm'] } } } },
+    condition: { regexFilter: GOOGLE_SEARCH, resourceTypes: ['main_frame'] }
+  });
+  return rules;
+}
+
+// SafeSearch on the search engines (rules 1 to 6), YouTube Restricted Mode (rule 7), Google's Web view
+// while image search is off (rules 8 to 10, which also carry Google's SafeSearch). Each has its own option.
+function safeSearchRules(options, webView = false) {
+  const rules = [];
+  if (webView) rules.push(...googleWebViewRules(options.safeSearch));
   if (options.safeSearch) {
+    if (!webView) rules.push(...forceParamRules(1, 2, GOOGLE_SEARCH, 'safe', 'active'));
     rules.push(
-      ...forceParamRules(1, 2, '^https?://(www\\.)?google\\.[a-z.]+/search\\?', 'safe', 'active'),
       ...forceParamRules(3, 4, '^https?://(www\\.|cn\\.)?bing\\.com/(images/|videos/)?search\\?', 'adlt', 'strict'),
       ...forceParamRules(5, 6, '^https?://(html\\.|lite\\.)?duckduckgo\\.com/(html/?|lite/?)?\\?', 'kp', '1'));
   }
@@ -175,15 +219,20 @@ function safeSearchRules(options) {
 }
 
 let ruleQueue = Promise.resolve();
+// Whether the Google Web view rules are in place (null: not known since the worker started).
+// An image pass turns them off for a while; inspect() puts them back once it has ended.
+let webViewApplied = null;
 function applySafeSearch() {
   ruleQueue = ruleQueue.then(async () => {
     let settings;
     try { ({ settings } = await getState()); } catch (e) { return; }
+    const webView = !!settings.options.noImageSearch && !SG.imagePassActive(await SG.loadImagePass());
     try {
       await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: SAFE_RULE_IDS });
     } catch (e) { /* nothing to remove */ }
+    webViewApplied = webView;
     // One at a time, so a rule one browser doesn't support can't block the others.
-    for (const rule of safeSearchRules(settings.options)) {
+    for (const rule of safeSearchRules(settings.options, webView)) {
       try {
         await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
       } catch (e) {
@@ -233,7 +282,9 @@ async function syncPacks() {
 
 // ---------- Lifecycle ----------
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== 'local' || !changes.settings) return;
+  if (area !== 'local') return;
+  if (changes.imagePass && !changes.settings) { applySafeSearch(); return; }
+  if (!changes.settings) return;
   statePromise = null;
   applySafeSearch();
   sweepOpenTabs();

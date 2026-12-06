@@ -483,6 +483,7 @@ function runTest() {
   const hit = SG.findBlocked(value, compiled, settings.options, true, allowedCompiled);
   if (hit) {
     const how = hit.pieces ? `Counts as “${hit.word}”, written in pieces: `
+      : hit.reordered ? `Counts as “${hit.word}”, in another order: `
       : hit.typos ? `Close spelling of “${hit.word}”: ` : `Counts as “${hit.word}”: `;
     blocked(h('span', {}, how, highlighted(hit)));
   } else {

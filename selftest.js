@@ -88,7 +88,10 @@
     'bubblebutton', 'BubbleButton react', 'bobbie', 'bobbies', 'milford ct', 'thorny devil', 'kraftwerk', 'entities',
     'stepsisters cinderella', 'nudelsoppa', 'cocktail recipes', 'peacock', 'scunthorpe', 'classic cars', 'assassins creed',
     'footballscores', 'shopornaments', 'documentary', 'analysis', 'essex', 'sussex', 'hotdogbuns', 'cinnamonbunsrecipe',
-    'pixarmovies', 'bestpixarmoms', 'gymgirlworkoutplan', 'disneymomshirt'
+    'pixarmovies', 'bestpixarmoms', 'gymgirlworkoutplan', 'disneymomshirt',
+    // Close to the new checks: words in another order, sweatpants, "leaked" news.
+    'girl thick hair', 'thick hair women', 'mom hot chocolate recipe', 'girls gym near me', 'sweatpants for girls',
+    'best sweatpants for women', 'girl grey sweatpants', 'sweatpants back pocket', 'leaked documents', 'roof leaked what to do'
   ];
 
   // Disguises people have actually tried; kept here so they're re-checked on every run.
@@ -139,6 +142,19 @@
   }
   for (const t of FOUND_IN_TESTING) add('Disguises found during testing', 'disguise', t, true, () => blocked(t));
 
+  // Phrases in another order: the last word moved to the front ("gym ass" for "ass gym"), alone and with
+  // "pics" after it, and glued in another order where that was checked ("gymass").
+  for (const w of words) {
+    const order = SG.phraseWords(SG.parseWord(w).text);
+    if (!order) continue;
+    const parts = order.split(' ');
+    const turned = [parts[parts.length - 1], ...parts.slice(0, -1)].join(' ');
+    if (turned === order) continue;
+    add('Phrases in another order', 'reordered', turned, true, () => blocked(turned));
+    add('Phrases in another order', 'reordered, then “pics”', turned + ' pics', true, () => blocked(turned + ' pics'));
+  }
+  for (const kw of compiled) for (const k of kw.joinedAlt || []) add('Phrases in another order', 'glued', k, true, () => blocked(k));
+
   // Image search switch: image tabs are recognised, everything else is left alone.
   for (const u of ['https://www.google.com/search?q=cats&udm=2', 'https://www.google.se/search?q=cats&tbm=isch',
                    'https://www.bing.com/images/search?q=cats', 'https://duckduckgo.com/?q=cats&ia=images&iax=images',
@@ -148,6 +164,19 @@
                    'https://duckduckgo.com/?q=cats', 'https://www.youtube.com/results?search_query=cats',
                    'https://en.wikipedia.org/wiki/Cat'])
     add('Image search switch', 'left alone', u, false, () => !!SG.normalResultsFor(u));
+  // With image search off, Google goes to its Web view, and pictures on results pages are hidden.
+  for (const u of ['https://www.google.com/search?q=cats', 'https://www.google.se/search?q=cats&udm=7',
+                   'https://www.google.com/search?q=cats&tbm=vid', 'https://www.google.com/search?q=cats&udm=28'])
+    add('Image search switch', 'Google sent to the Web view', u, true, () => /[?&]udm=14(&|$)/.test(SG.googleWebViewFor(u) || ''));
+  for (const u of ['https://www.google.com/search?q=cats&udm=14', 'https://www.google.com/search?q=cats&tbm=nws',
+                   'https://www.google.com/search?q=cats&udm=18', 'https://www.google.com/maps', 'https://www.bing.com/search?q=cats'])
+    add('Image search switch', 'Web view left alone', u, false, () => !!SG.googleWebViewFor(u));
+  for (const u of ['https://www.google.com/search?q=cats&udm=14', 'https://www.bing.com/search?q=cats', 'https://duckduckgo.com/?q=cats',
+                   'https://search.brave.com/search?q=cats', 'https://www.ecosia.org/search?q=cats'])
+    add('Image search switch', 'pictures hidden on results', u, true, () => SG.isResultsPage(u));
+  for (const u of ['https://www.google.com/maps', 'https://mail.google.com/mail/u/0/', 'https://duckduckgo.com/',
+                   'https://en.wikipedia.org/wiki/Cat', 'https://www.youtube.com/results?search_query=cats'])
+    add('Image search switch', 'pictures left alone', u, false, () => SG.isResultsPage(u));
 
   // Allowed phrases: help searches get through, anything else blocked still closes.
   const allowedCompiled = SG.compileAllowed(SG.HELP_PHRASES);

@@ -35,6 +35,12 @@
   const EVERYDAY_PHRASES = EVERYDAY_SUBJECTS.flatMap(who => ['', 'that ', 'should '].flatMap(link =>
     ['sit on', 'sits on', 'sitting on', 'sat on'].flatMap(verb =>
       ['face', 'my face', 'your face', 'his face', 'her face'].map(face => `${who} ${link}${verb} ${face}`))));
+  // "Leaked" (in the suggestive pack, for "<name> leaked") is also news, tech and plumbing.
+  EVERYDAY_PHRASES.push(...['documents', 'document', 'email', 'emails', 'memo', 'report', 'files', 'trailer', 'roadmap',
+    'specs', 'benchmark', 'benchmarks', 'data', 'password', 'passwords', 'game', 'water', 'oil', 'gas']
+    .map(w => `leaked ${w}`),
+    ...['data', 'password', 'roof', 'pipe', 'water', 'oil', 'gas', 'battery', 'tire', 'tyre', 'game', 'trailer', 'album']
+    .map(w => `${w} leaked`));
 
   // Options that let more through while ON. Turning one ON needs unlocking.
   // Nothing here now: the help list is fixed and safe, so it can be turned on and off freely.
@@ -105,10 +111,48 @@
     return !!pass && Number.isFinite(pass.until) && pass.until > now;
   }
 
-  /** Where an image search should go instead, or null if it's allowed right now. */
+  // With image search off, Google searches also go to Google's Web view (udm=14): plain links, no image
+  // or video strips between the results. News, Forums, Books and Places are left as they are.
+  // background.js does this before the page loads; this is the backup, and what the settings page tests.
+  const GOOGLE_TEXT_VIEWS = new Set(['14', '18', '12', '36', '1']);
+  function googleWebViewFor(urlString) {
+    let url;
+    try { url = new URL(urlString); } catch (e) { return null; }
+    const host = url.hostname.toLowerCase();
+    if (!/(^|\.)google\.[a-z.]+$/.test(host) || /^images\./.test(host) || url.pathname !== '/search') return null;
+    const p = url.searchParams;
+    if (!p.get('q')) return null;
+    if (GOOGLE_TEXT_VIEWS.has(p.get('udm') || '') || ['nws', 'bks'].includes(p.get('tbm'))) return null;
+    p.delete('tbm');
+    p.set('udm', '14');
+    return url.toString();
+  }
+
+  /** Whether `urlString` is a search results page, where pictures are hidden while image search is off. */
+  function isResultsPage(urlString) {
+    let url;
+    try { url = new URL(urlString); } catch (e) { return false; }
+    const host = url.hostname.toLowerCase(), path = url.pathname.toLowerCase(), p = url.searchParams;
+    if (/(^|\.)google\.[a-z.]+$/.test(host)) return path === '/search';
+    if (/(^|\.)bing\.com$/.test(host)) return /^\/(videos\/|images\/|news\/)?search/.test(path);
+    if (/^(www\.)?duckduckgo\.com$/.test(host)) return !!p.get('q');
+    if (host === 'search.brave.com') return /^\/(search|images|videos|news)/.test(path);
+    if (/(^|\.)search\.yahoo\.com$/.test(host)) return path.startsWith('/search');
+    if (/(^|\.)ecosia\.org$/.test(host)) return /^\/(search|images|videos|news)/.test(path);
+    if (/(^|\.)yandex\.[a-z.]+$/.test(host)) return /^\/(search|images|video)/.test(path);
+    return false;
+  }
+
+  /** Where an image search (or, on Google, any search outside the Web view) should go instead, or null. */
   function imageSearchRedirect(urlString, options, pass, now = Date.now()) {
     if (!options || !options.noImageSearch || imagePassActive(pass, now)) return null;
-    return normalResultsFor(urlString);
+    const normal = normalResultsFor(urlString);
+    return googleWebViewFor(normal || urlString) || normal;
+  }
+
+  /** Whether pictures on this page should be hidden right now. */
+  function hidePicturesOn(urlString, options, pass, now = Date.now()) {
+    return !!options && !!options.noImageSearch && !imagePassActive(pass, now) && isResultsPage(urlString);
   }
 
   async function loadImagePass() {
@@ -306,18 +350,29 @@
   function compileWords(words) {
     const byKey = new Map();
     const joinedOk = globalThis.WATCHWORD_JOINED;
+    const joinedAlt = globalThis.WATCHWORD_JOINED_ALT;
     for (const w of words || []) {
       const c = compileWord(w);
       if (!c) continue;
+      const text = parseWord(w).text;
       if (joinedOk) {
-        const k = joinedKey(parseWord(w).text);
+        const k = joinedKey(text);
         if (joinedOk.has(k)) c.joined = k;
+        // The same phrase glued in another order ("gymass"), where that was checked too (joined.js).
+        const alt = joinedAlt && joinedAlt[k];
+        if (alt) c.joinedAlt = alt;
+      }
+      if (/\s/.test(text)) {
+        const order = phraseWords(text);
+        if (order) c.order = order;
       }
       const prev = byKey.get(c.key);
       if (!prev) { byKey.set(c.key, c); continue; }
       prev.typos = Math.max(prev.typos, c.typos);
       prev.repeats = prev.repeats || c.repeats;
       prev.joined = prev.joined || c.joined;
+      prev.joinedAlt = prev.joinedAlt || c.joinedAlt;
+      prev.order = prev.order || c.order;
       c.follow.forEach((f, i) => { if (f) prev.follow[i] = f; });
     }
     return [...byKey.values()];
@@ -637,21 +692,116 @@
 
   function findJoined(chars, compiled, o, allowedCompiled, typing) {
     let runs = null, longest = 0, mask;
+    const pairs = new Set();   // letter pairs in the search: a key whose first two letters aren't there can't match
     for (const kw of compiled) {
-      if (!kw.joined) continue;
+      if (!kw.joined && !kw.joinedAlt) continue;
       if (!runs) {
         runs = joinedRuns(chars, o);
-        for (const r of runs) longest = Math.max(longest, r.s.length);
+        for (const r of runs) {
+          longest = Math.max(longest, r.s.length);
+          for (let i = 0; i + 1 < r.s.length; i++) pairs.add(r.s.substr(i, 2));
+        }
       }
-      if (kw.joined.length > longest) continue;
-      for (const r of runs) {
-        for (let at = r.s.indexOf(kw.joined); at !== -1; at = r.s.indexOf(kw.joined, at + 1)) {
-          const start = r.at[at][0], end = r.at[at + kw.joined.length - 1][1];
-          // While typing, a match at the very end may still be part of a longer word.
-          if (typing && end >= chars.length) continue;
+      // The phrase glued as written, then in its other checked orders ("gymass").
+      for (const key of kw.joinedAlt ? [kw.joined, ...kw.joinedAlt] : [kw.joined]) {
+        if (!key || key.length > longest || !pairs.has(key.substr(0, 2))) continue;
+        for (const r of runs) {
+          for (let at = r.s.indexOf(key); at !== -1; at = r.s.indexOf(key, at + 1)) {
+            const start = r.at[at][0], end = r.at[at + key.length - 1][1];
+            // While typing, a match at the very end may still be part of a longer word.
+            if (typing && end >= chars.length) continue;
+            if (mask === undefined) mask = allowedCompiled && allowedCompiled.length ? allowedMask(chars, allowedCompiled, o, true) : null;
+            if (mask && insideAllowed(mask, start, end)) continue;
+            return { word: kw.word, length: key.length, lastWord: key.length, chars, start, end, typos: 0, joined: true };
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  // ---------- Words in another order ----------
+  // "gym ass" for "ass gym", "kardashian kim pics" for "kim kardashian". A phrase of 2 to 4 words also
+  // counts with its words in any order, next to each other, when only filler follows them ("pics", "hd",
+  // "video") or nothing. So "girl thick hair" stays open: "hair" isn't filler. Exact words (plural s/es
+  // allowed), no misspellings. Tested on 125,678 sentences of books and news, the everyday searches and
+  // 40,983 made-up searches like "mom hot chocolate recipe": no extra closes.
+  // While typing it waits until a filler word after it is finished; a submitted search counts at once.
+  const ORDER_FILLER = new Set(['a', 'an', 'and', 'the', 'of', 'in', 'on', 'at', 'to', 'for', 'with', 'by', 'or', 'is',
+    'my', 'your', 'her', 'his', 'their', 'me', 'you', 'i', 'it', 'pics', 'pic', 'photos', 'photo', 'pictures', 'picture',
+    'images', 'image', 'video', 'videos', 'vid', 'vids', 'clip', 'clips', 'hd', 'compilation', 'tiktok', 'reel', 'reels',
+    'shorts', 'gif', 'gifs', 'live', 'new', 'best', 'top', 'real', 'full']);
+  const MAX_ORDER_WORDS = 4;
+  const orderTables = new WeakMap();
+
+  /** A phrase's words, normalized and in order ("kim kardashian"), or '' if it isn't 2 to 4 plain words. */
+  function phraseWords(text) {
+    if (/\d/.test(text)) return '';
+    const words = normalize(text).split(/\s+/).map(w => w.replace(/[^\p{L}]/gu, '')).filter(Boolean);
+    return words.length >= 2 && words.length <= MAX_ORDER_WORDS ? words.join(' ') : '';
+  }
+
+  function permutations(a) {
+    if (a.length <= 1) return [a];
+    return a.flatMap((x, i) => permutations([...a.slice(0, i), ...a.slice(i + 1)]).map(p => [x, ...p]));
+  }
+
+  /** Glued forms of a 2- or 3-word phrase in its other orders ("gymass"). Only those in joined.js are used. */
+  function reorderedJoinedKeys(text) {
+    const words = phraseWords(text);
+    if (!words) return [];
+    const parts = words.split(' ');
+    if (parts.length > 3) return [];
+    return [...new Set(permutations(parts).slice(1).map(p => joinedKey(p.join(' '))))];
+  }
+
+  const sortedKey = words => words.slice().sort().join(' ');
+  const singulars = w => w.length > 3 && w.endsWith('es') ? [w, w.slice(0, -2), w.slice(0, -1)]
+    : w.length > 2 && w.endsWith('s') ? [w, w.slice(0, -1)] : [w];
+
+  function findReordered(chars, compiled, o, allowedCompiled, typing) {
+    let table = orderTables.get(compiled);
+    if (!table) {
+      table = new Map();
+      for (const kw of compiled) if (kw.order) {
+        const k = sortedKey(kw.order.split(' '));
+        if (!table.has(k)) table.set(k, kw);
+      }
+      orderTables.set(compiled, table);
+    }
+    if (!table.size) return null;
+    // The words of the search and where each one is.
+    const words = [];
+    let text = '', start = -1;
+    for (let i = 0; i <= chars.length; i++) {
+      const ch = i < chars.length ? chars[i] : ' ';
+      let l = LETTER.test(ch) ? ch : '';
+      if (!l && o.leet && LEET[ch] !== undefined && !SPACE.test(ch)) l = LEET[ch][0];
+      if (l || APOSTROPHE.test(ch)) {
+        if (start < 0) start = i;
+        if (l) text += l;
+        continue;
+      }
+      if (start >= 0 && text) words.push({ text, start, end: i });
+      text = ''; start = -1;
+    }
+    if (words.length < 2) return null;
+    const finished = words[words.length - 1].end < chars.length;
+    let mask;
+    for (let n = 2; n <= MAX_ORDER_WORDS; n++) {
+      for (let i = 0; i + n <= words.length; i++) {
+        const rest = words.slice(i + n);
+        if (!rest.every(w => ORDER_FILLER.has(w.text))) continue;
+        if (typing && (!rest.length || !finished)) continue;
+        let options = [[]];
+        for (const w of words.slice(i, i + n)) options = options.flatMap(k => singulars(w.text).map(x => [...k, x]));
+        for (const k of options) {
+          const kw = table.get(sortedKey(k));
+          if (!kw || kw.order === k.join(' ')) continue;   // in its own order the normal search handles it
+          const s0 = words[i].start, e0 = words[i + n - 1].end;
           if (mask === undefined) mask = allowedCompiled && allowedCompiled.length ? allowedMask(chars, allowedCompiled, o, true) : null;
-          if (mask) { let inside = true; for (let x = start; x < end; x++) if (!mask[x]) { inside = false; break; } if (inside) continue; }
-          return { word: kw.word, length: kw.joined.length, lastWord: kw.joined.length, chars, start, end, typos: 0, joined: true };
+          if (mask && insideAllowed(mask, s0, e0)) continue;
+          return { word: kw.word, length: kw.letters.length, lastWord: kw.letters.length, chars, start: s0, end: e0, typos: 0, reordered: true };
         }
       }
     }
@@ -669,7 +819,8 @@
       const gluedHit = searchChars(glued, compiled, o, endIsBoundary, allowedCompiled, typing);
       if (gluedHit) return Object.assign(gluedHit, { pieces: true });
     }
-    return findJoined(chars, compiled, o, allowedCompiled, typing);
+    return findJoined(chars, compiled, o, allowedCompiled, typing) ||
+      findReordered(chars, compiled, o, allowedCompiled, typing);
   }
 
   /** Which allowed phrase (if any) appears in `text`. For the settings page. */
@@ -778,6 +929,9 @@
     DEFAULT_OPTIONS,
     PROTECTIVE_OPTIONS,
     normalResultsFor,
+    googleWebViewFor,
+    isResultsPage,
+    hidePicturesOn,
     imageSearchRedirect,
     imagePassActive,
     loadImagePass,
@@ -795,6 +949,8 @@
     compileWord,
     compileWords,
     joinedKey,
+    phraseWords,
+    reorderedJoinedKeys,
     wordKey,
     findBlocked,
     gluePieces,

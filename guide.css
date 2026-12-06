@@ -189,3 +189,7 @@ code {
   .steps > li { padding-left: 2.3rem; }
   .device { width: 7rem; }
 }
+
+/* A short list of choices, not a sequence: no numbers */
+.picks > li { padding-left: 0; }
+.picks > li::before { content: none; }

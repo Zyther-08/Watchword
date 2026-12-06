@@ -22,6 +22,24 @@
   let pauseTimer = null;
   let closeRequested = false;
 
+  // Pictures on search results pages, while image search is off. Hidden the moment the page starts,
+  // before the settings have loaded, and shown again if the setting is off or an image pass is running.
+  const onResultsPage = window === window.top && SG.isResultsPage(location.href);
+  let pictureStyle = null;
+  function hidePictures(on) {
+    if (on && !pictureStyle) {
+      pictureStyle = document.createElement('style');
+      pictureStyle.id = 'watchword-hide-pictures';
+      pictureStyle.textContent = 'img, picture, video, canvas, g-img, svg image { visibility: hidden !important; } ' +
+        '[style*="background-image"] { background-image: none !important; }';
+      (document.head || document.documentElement).appendChild(pictureStyle);
+    } else if (!on && pictureStyle) {
+      pictureStyle.remove();
+      pictureStyle = null;
+    }
+  }
+  if (onResultsPage) hidePictures(true);
+
   async function refresh() {
     try {
       const settings = await SG.loadSettings();
@@ -35,6 +53,7 @@
       leaveImageSearch();
     } catch (e) {
       enabled = false;
+      if (onResultsPage) hidePictures(false);
     }
   }
   // Backup for the background worker: if this page is itself a blocked search or site,
@@ -53,13 +72,14 @@
   function leaveImageSearch() {
     if (window !== window.top || !settingsNow) return;
     clearTimeout(passTimer);
+    if (onResultsPage) hidePictures(SG.hidePicturesOn(location.href, options, imagePass));
     const target = SG.imageSearchRedirect(location.href, options, imagePass);
     if (target) {
       try { document.documentElement.style.setProperty('visibility', 'hidden', 'important'); } catch (e) { /* no root yet */ }
       location.replace(target);
       return;
     }
-    if (options.noImageSearch && SG.imagePassActive(imagePass) && SG.normalResultsFor(location.href)) {
+    if (options.noImageSearch && SG.imagePassActive(imagePass) && (SG.normalResultsFor(location.href) || onResultsPage)) {
       passTimer = setTimeout(leaveImageSearch, Math.max(0, imagePass.until - Date.now()) + 250);
     }
   }
@@ -114,10 +134,12 @@
   }
 
   // mode: 'live' while typing, 'paused' after a short pause, false once the search is sent.
-  function check(el, endIsBoundary, mode) {
+  // reordered: whether a phrase in another order counts. Not after a pause in typing: "girl thick"
+  // may still become "girl thick hair". It counts once a filler word follows, on Enter, or when sent.
+  function check(el, endIsBoundary, mode, reordered = true) {
     if (closeRequested || !enabled) return false;
     const hit = SG.findBlocked(el.value || '', compiled, options, endIsBoundary, allowed, mode);
-    if (!hit) return false;
+    if (!hit || (hit.reordered && !reordered)) return false;
     closeFor(el);
     return true;
   }
@@ -142,7 +164,7 @@
     if (hit || SG.findBlocked(value, compiled, options, true, allowed, false)) {
       pauseTimer = setTimeout(() => {
         if (check(el, true, 'paused')) return;
-        pauseTimer = setTimeout(() => check(el, true, false), ALLOWED_PHRASE_WAIT_MS);
+        pauseTimer = setTimeout(() => check(el, true, false, false), ALLOWED_PHRASE_WAIT_MS);
       }, SHORT_WORD_PAUSE_MS);
     }
   }, true);

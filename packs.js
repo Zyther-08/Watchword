@@ -22,7 +22,8 @@ const GLUE_AFTER = ['videos', 'video', 'pics', 'photos', 'clips', 'sites', 'site
 const glued = bases => [...combos(GLUE_BEFORE, bases), ...combos(bases, GLUE_AFTER)];
 const HER_ADJ = ['juicy', 'thick', 'thicc', 'phat', 'big', 'fat', 'soft', 'round', 'nice', 'tight', 'jiggly', 'huge', 'curvy',
   'perfect', 'bouncy', 'massive', 'plump', 'sexy', 'wide', 'fine', 'stinky', 'smelly', 'sweaty', 'musky'];
-const GYM_CLOTHES = ['leggings', 'yoga pants', 'gym clothes', 'gym shorts', 'tights', 'spandex', 'gym leggings'];
+const GYM_CLOTHES = ['leggings', 'yoga pants', 'gym clothes', 'gym shorts', 'tights', 'spandex', 'gym leggings',
+  'sweatpants', 'grey sweatpants', 'gray sweatpants', 'joggers'];
 const PIXAR_MOMS = ['pixar mom', 'pixar moms', 'pixar mum', 'pixar mums', 'pixar mommy'];
 const BODY_SHAPE = ['body', 'bodies', 'bod', 'physique', 'figure', 'curves', 'curvy', 'thighs', 'hips', 'waist', 'proportions',
   'thick', 'thicc', 'booty', 'butt', 'ass'];
@@ -45,7 +46,7 @@ const BODY_SLANG = [
   ...combos(['round', 'bouncy', 'massive', 'huge', 'perfect', 'curvy', 'plump', 'jiggly', 'sexy', 'tight', 'soft', 'wide'], ['booty']),
   ...combos(['booty', 'ass', 'ahh', 'buns', 'bunda', 'culo'], GYM_CLOTHES.map(c => 'in ' + c)),
   ...combos(['her butt', 'her bum', 'her buns'], GYM_CLOTHES.map(c => 'in ' + c)),
-  ...combos(['leggings', 'yoga pants', 'gym shorts', 'spandex'], ['booty', 'ass', 'ahh']),
+  ...combos(['leggings', 'yoga pants', 'gym shorts', 'spandex', 'sweatpants', 'joggers'], ['booty', 'ass', 'ahh']),
   // Cartoon-mom body-type memes ("Pixar mom body"), only next to a body word: "best Pixar moms" and
   // "cartoon mom costume" are everyday searches. The plain phrases are in the suggestive pack.
   ...combos(PIXAR_MOMS, [...BODY_SHAPE, 'build', 'built', 'shape', 'shaped', 'legs', 'girl', 'gf', 'girlfriend', 'type girl',
@@ -181,7 +182,13 @@ globalThis.WORD_PACKS = [
       'shirtless', '+hot guy', '+hot men', '+asmr boyfriend', '+boyfriend asmr', '+asmr girlfriend', '+girlfriend asmr',
       '+boyfriend roleplay', '+girlfriend roleplay', '+asmr kissing', '+kissing asmr', '+kissing scene', '+kiss scene',
       '+x reader', '+dark romance', '+reverse harem', '+book boyfriend', '+pixar mom', '+pixar mum', '+pixar mommy', '+gym girl', '+gym baddie', '+latex catsuit', '+latex outfit', '+leather catsuit',
-      ...combos(GYM_GIRLS, ['body', 'physique', 'figure', 'legs'])]
+      ...combos(GYM_GIRLS, ['body', 'physique', 'figure', 'legs']),
+      // Sweatpants and joggers next to a body-shape word or a view from behind. On their own they're shopping
+      // ("girl grey sweatpants" is mostly children's clothes), so only these pairs.
+      ...combos(['sweatpants', 'grey sweatpants', 'gray sweatpants', 'joggers', 'tights'], ['curves', 'curvy', 'from behind', 'back view']),
+      // Searches people add to a creator's or model's name. "Leaked" news ("leaked documents") is excused in core.js.
+      '+leaked', '+leaks pics', '+leaks photos', '+leaks video', '+leaks videos', '+no bra', '~boudoir', '~swimsuit', 'swimwear',
+      '+try on haul']
   },
   {
     id: 'everyday',

@@ -30,7 +30,7 @@
 
     <section aria-labelledby="words-h">
       <h2 id="words-h">Blocked words</h2>
-      <p class="hint">A word only counts when it stands on its own, so blocking “ass” leaves “pass” and “provpass” alone. It's still caught when it's split up: “b.a.l.l”, “b_all”, “b?all” and “b all” are all treated as “ball”. To add several at once, separate them with commas, or paste a list with one on each line.</p>
+      <p class="hint">A word only counts when it stands on its own, so blocking “ass” leaves “pass” and “provpass” alone. It's still caught when it's split up: “b.a.l.l”, “b_all”, “b?all” and “b all” are all treated as “ball”. To add several at once, separate them with commas, or paste a list with one on each line. A phrase also counts with its words in another order, so “anna lindqvist” also catches “lindqvist anna”. It's worth adding the names of people who are a trigger for you.</p>
       <form id="word-form" class="adder">
         <label for="word-input" class="sr-only">Word or phrase to block</label>
         <input id="word-input" type="text" autocomplete="off" spellcheck="false" placeholder="Add a word or phrase, or paste a list">
@@ -140,7 +140,7 @@
         </label>
         <label class="toggle">
           <input type="checkbox" data-opt="noImageSearch">
-          <span><strong>Turn off image search</strong>The Images tab on the big search engines goes to the normal results for the same search instead. Pictures on ordinary websites aren't affected. Turning this off needs unlocking, but you can open image search for a short while below.</span>
+          <span><strong>Turn off image search</strong>The Images tab on the big search engines goes to the normal results for the same search instead, and pictures on results pages are hidden. Google shows its plain Web view, with links only. Pictures on ordinary websites aren't affected. Turning this off needs unlocking, but you can open image search for a short while below.</span>
         </label>
         <div id="image-pass" class="image-pass" hidden></div>
         <label class="toggle">
