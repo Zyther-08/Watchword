@@ -1,6 +1,6 @@
 # Watchword privacy policy
 
-*Effective 5 December 2026*
+*Effective 6 December 2026*
 
 Watchword is a free browser extension by the Watchword Project. It closes the tab when you search for a word you've blocked. This page explains exactly what it does with your information. The short version: **nothing leaves your computer.**
 
@@ -39,7 +39,7 @@ The settings page lets you report a search Watchword got wrong. It opens your ow
 
 ## SafeSearch
 
-When SafeSearch is on, Watchword adds the SafeSearch setting to your searches on the big search engines. When image search is turned off, it also adds Google's Web view setting to Google searches, and hides pictures on search results pages inside your browser. When YouTube Restricted Mode is on, it adds the Restricted Mode level you chose to requests to YouTube. It does this with fixed browser rules. It doesn't read, log or change your requests in any other way.
+When SafeSearch is on, Watchword adds the SafeSearch setting to your searches on the big search engines. When image search is turned off, it hides pictures on search results pages inside your browser, and with Plain Google results on it also adds Google's Web view setting to Google searches. When YouTube Restricted Mode is on, it adds the Restricted Mode level you chose to requests to YouTube. It does this with fixed browser rules. It doesn't read, log or change your requests in any other way.
 
 ## Device guides
 

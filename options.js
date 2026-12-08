@@ -518,6 +518,10 @@ function renderToggles() {
   const strict = document.querySelector('[data-opt="youtubeStrict"]');
   strict.disabled = !settings.options.youtubeRestricted;
   $('youtube-strict-row').classList.toggle('off', strict.disabled);
+  // Plain Google results only matter while image search is off.
+  const web = document.querySelector('[data-opt="googleWebView"]');
+  web.disabled = !settings.options.noImageSearch;
+  $('google-webview-row').classList.toggle('off', web.disabled);
 }
 
 // ---------- Short image search pass ----------
@@ -638,7 +642,14 @@ function newPasswordForm() {
   );
 }
 
+// The typing challenge needs a physical keyboard: a phone's on-screen keyboard doesn't open for it.
+// So on a phone it isn't offered, and a backup's typing lock isn't restored there.
+const ON_PHONE = /Android/i.test(navigator.userAgent);
+
 function typingLockForm() {
+  if (ON_PHONE) {
+    return h('p', { class: 'hint', id: 'typing-phone' }, 'Not on a phone: unlocking needs a physical keyboard, and the on-screen keyboard doesn’t open for it. Lock on a computer instead, or use a password someone else keeps.');
+  }
   const select = h('select', { id: 'typing-minutes' },
     h('option', { value: '10' }, 'About 10 minutes'),
     h('option', { value: '20', selected: true }, 'About 20 minutes'),
@@ -680,7 +691,8 @@ function renderLock() {
         h('div', { class: 'lock-option' },
           h('h3', {}, 'Password'),
           h('span', { class: 'lock-tag' }, 'Only if someone else holds it'),
-          h('p', { class: 'hint' }, 'Only use this if a person you trust sets the password and keeps it, so you never know it. A password you set yourself is not a real lock: you could write it down, copy it, or press Ctrl+Z to bring it back, and use it in a weak moment. To lock your own settings, use the typing challenge.'),
+          h('p', { class: 'hint' }, 'Only use this if a person you trust sets the password and keeps it, so you never know it. A password you set yourself is not a real lock: you could write it down, copy it, or press Ctrl+Z to bring it back, and use it in a weak moment. ' +
+            (ON_PHONE ? 'To lock your own settings, use the typing challenge on a computer.' : 'To lock your own settings, use the typing challenge.')),
           newPasswordForm()
         )
       ),
@@ -692,7 +704,8 @@ function renderLock() {
     const holder = h('div', {});
     area.append(
       h('p', { class: 'lock-state' }, h('strong', {}, 'Locked with a typing challenge. '),
-        `You can still add words and sites. To remove something or switch a protection off, type about ${settings.lock.minutes} minutes of random text.`),
+        `You can still add words and sites. To remove something or switch a protection off, type about ${settings.lock.minutes} minutes of random text.`,
+        ON_PHONE ? ' On a phone this needs a physical keyboard connected.' : ''),
       h('div', { class: 'lock-row' }, h('button', {
         type: 'button', class: 'btn primary', id: 'unlock-start',
         onclick: e => {
@@ -874,7 +887,8 @@ function planRestore(b) {
   }
   const current = (settings.note || '').trim();
   const addNote = !current && !!b.note;
-  const addLock = !settings.lock && !!b.lock;
+  const phoneSkipsLock = ON_PHONE && !!b.lock && b.lock.type === 'typing';
+  const addLock = !settings.lock && !!b.lock && !phoneSkipsLock;
   const packSeen = [...new Set([...settings.packSeen, ...b.packSeen])];
   return {
     next: Object.assign({}, settings, {
@@ -884,6 +898,7 @@ function planRestore(b) {
     }),
     addedWords, addedSites, protections, otherOptions, addNote, addLock,
     noteKept: !!current && !!b.note && b.note !== current,
+    lockSkipped: !settings.lock && phoneSkipsLock,
     lockKept: !!settings.lock && !!b.lock && JSON.stringify(settings.lock) !== JSON.stringify(b.lock),
     // Which pack words were already offered (packSeen) is merged too, but isn't a change on its own.
     changes: addedWords + addedSites + protections + otherOptions + (addNote ? 1 : 0) + (addLock ? 1 : 0)
@@ -918,6 +933,7 @@ function showRestorePreview() {
   const kept = [];
   if (plan.noteKept) kept.push('Your current note stays as it is.');
   if (plan.lockKept) kept.push('The lock already set here stays as it is.');
+  if (plan.lockSkipped) kept.push('The typing challenge lock isn’t restored on a phone: unlocking it needs a physical keyboard.');
 
   box.replaceChildren(...[
     h('p', { class: 'muted' }, about),

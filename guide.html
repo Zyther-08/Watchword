@@ -167,7 +167,7 @@
       </svg>
 
       <h3>1. Filter the whole phone</h3>
-      <p class="hint">Private DNS covers every app and browser, on Wi-Fi and on mobile data. If you'd also like GIF search in the keyboard off, use NextDNS from step 3 instead.</p>
+      <p class="hint">Private DNS covers every app and browser, on Wi-Fi and on mobile data. If you'd also like GIF search in the keyboard off, use NextDNS from step 4 instead.</p>
       <ol class="steps">
         <li>
           <strong>Find Private DNS.</strong>
@@ -195,7 +195,25 @@
       </ol>
       <p class="note">Chrome on Android can't run extensions, so Private DNS is what filters it, along with every other browser on the phone.</p>
 
-      <h3>3. Optional: turn off GIF search in the keyboard</h3>
+      <h3>3. Watchword in Firefox</h3>
+      <p class="hint">Watchword works in Firefox for Android. Use Firefox as the phone's browser for searching, since Chrome on Android can't run extensions.</p>
+      <ol class="steps">
+        <li>
+          <strong>Install Firefox</strong> from the Play Store, if you don't have it.
+        </li>
+        <li>
+          <strong>Add Watchword.</strong>
+          In Firefox, open <code>addons.mozilla.org/firefox/addon/watchword</code> and tap <em>Add to Firefox</em>.
+        </li>
+        <li>
+          <strong>Open its settings.</strong>
+          <span class="trail"><span>Firefox menu (⋮)</span><span>Extensions</span><span>Watchword</span></span>
+          Add words and word packs as on a computer. To bring your list over, save a backup on the computer and restore it here.
+        </li>
+      </ol>
+      <p class="note">A phone can't lock an extension in place, so Watchword can be removed there. Steps 1 and 4 keep the whole phone filtered even without it. The typing challenge lock needs a physical keyboard, so it isn't offered on a phone.</p>
+
+      <h3>4. Optional: turn off GIF search in the keyboard</h3>
       <p class="hint">Most GIFs are harmless, but GIF search in keyboards like Gboard and Samsung Keyboard, and in apps like WhatsApp, can show some that aren't, and it can't be filtered by word. This step turns GIF search off completely, not just the bad ones. GIFs people send you usually still show, because they arrive with the message. Skip it if GIF search isn't a problem for you.</p>
       <p class="hint">Cloudflare's filter can't do this, because it doesn't let you add addresses of your own. NextDNS can, and it's free. Its website is easiest to set up on a computer.</p>
       <ol class="steps">
@@ -231,7 +249,7 @@
       </ol>
       <p class="note">The free plan covers 300,000 lookups a month. A busy phone can use that up near the end of the month, and then filtering stops until the 1st. NextDNS's Analytics page shows how fast you're going, and the paid plan has no limit.</p>
 
-      <h3>4. Making it hard to undo</h3>
+      <h3>5. Making it hard to undo</h3>
       <p class="hint">Android has no built-in lock for your own Private DNS setting, so on your own phone this one stays a speed bump. On a child's phone, Google Family Link lets a parent manage the phone's settings and filter Chrome. If you use NextDNS, let someone you trust change its account password, so the block list can't be edited on impulse.</p>
     </section>
 

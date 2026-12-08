@@ -171,6 +171,13 @@
   for (const u of ['https://www.google.com/search?q=cats&udm=14', 'https://www.google.com/search?q=cats&tbm=nws',
                    'https://www.google.com/search?q=cats&udm=18', 'https://www.google.com/maps', 'https://www.bing.com/search?q=cats'])
     add('Image search switch', 'Web view left alone', u, false, () => !!SG.googleWebViewFor(u));
+  const off = { noImageSearch: true, googleWebView: false }, on = { noImageSearch: true, googleWebView: true };
+  add('Image search switch', 'plain Google results off: Google left as it is', 'google search', false,
+    () => !!SG.imageSearchRedirect('https://www.google.com/search?q=cats', off, null));
+  add('Image search switch', 'plain Google results off: Images tab still goes to normal results', 'google images', true,
+    () => /\/search\?q=cats$/.test(SG.imageSearchRedirect('https://www.google.com/search?q=cats&udm=2', off, null) || ''));
+  add('Image search switch', 'plain Google results on: Web view', 'google search', true,
+    () => /udm=14/.test(SG.imageSearchRedirect('https://www.google.com/search?q=cats', on, null) || ''));
   for (const u of ['https://www.google.com/search?q=cats&udm=14', 'https://www.bing.com/search?q=cats', 'https://duckduckgo.com/?q=cats',
                    'https://search.brave.com/search?q=cats', 'https://www.ecosia.org/search?q=cats'])
     add('Image search switch', 'pictures hidden on results', u, true, () => SG.isResultsPage(u));

@@ -92,7 +92,7 @@ async function inspect(tabId, url, frameId) {
     if (SG.checkUrl(url, compiled, settings, allowed)) { closeTab(tabId); return; }
     if (settings.options.noImageSearch) {
       const pass = await SG.loadImagePass();
-      if (webViewApplied !== !SG.imagePassActive(pass)) applySafeSearch();
+      if (webViewApplied !== (settings.options.googleWebView !== false && !SG.imagePassActive(pass))) applySafeSearch();
       const target = SG.imageSearchRedirect(url, settings.options, pass);
       if (target) redirectTab(tabId, target);
     } else if (webViewApplied) {
@@ -226,7 +226,8 @@ function applySafeSearch() {
   ruleQueue = ruleQueue.then(async () => {
     let settings;
     try { ({ settings } = await getState()); } catch (e) { return; }
-    const webView = !!settings.options.noImageSearch && !SG.imagePassActive(await SG.loadImagePass());
+    const o = settings.options;
+    const webView = !!o.noImageSearch && o.googleWebView !== false && !SG.imagePassActive(await SG.loadImagePass());
     try {
       await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: SAFE_RULE_IDS });
     } catch (e) { /* nothing to remove */ }

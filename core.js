@@ -16,6 +16,7 @@
     youtubeRestricted: true, // YouTube Restricted Mode, the Moderate level unless youtubeStrict is on
     youtubeStrict: false,    // YouTube's Strict level: hides many more videos, some normal ones too
     noImageSearch: false, // send image search tabs to the normal results for the same search
+    googleWebView: true,  // with image search off: Google shows only links (its Web view: no videos, shopping, AI)
     keepWindow: true,  // if the last tab is closed, open a new one so the window stays
     hideList: false,   // hide the word list on the settings page
     helpPhrases: true  // let the fixed list of help searches through ("how to quit porn")
@@ -48,7 +49,7 @@
 
   // Options that make blocking stricter while ON. Turning one OFF needs the password.
   const PROTECTIVE_OPTIONS = ['spaces', 'leet', 'plurals', 'typing', 'instantTyping', 'safeSearch',
-    'youtubeRestricted', 'youtubeStrict', 'noImageSearch'];
+    'youtubeRestricted', 'youtubeStrict', 'noImageSearch', 'googleWebView'];
 
   // ---------------------------------------------------------------------------
   // Image search. When it's turned off, an image search page is swapped for the
@@ -111,8 +112,8 @@
     return !!pass && Number.isFinite(pass.until) && pass.until > now;
   }
 
-  // With image search off, Google searches also go to Google's Web view (udm=14): plain links, no image
-  // or video strips between the results. News, Forums, Books and Places are left as they are.
+  // With image search off and plain Google results on (googleWebView), Google searches go to Google's Web
+  // view (udm=14): plain links, no image or video strips. News, Forums, Books and Places are left as they are.
   // background.js does this before the page loads; this is the backup, and what the settings page tests.
   const GOOGLE_TEXT_VIEWS = new Set(['14', '18', '12', '36', '1']);
   function googleWebViewFor(urlString) {
@@ -143,10 +144,11 @@
     return false;
   }
 
-  /** Where an image search (or, on Google, any search outside the Web view) should go instead, or null. */
+  /** Where an image search (or, with plain Google results on, any Google search outside the Web view) should go instead, or null. */
   function imageSearchRedirect(urlString, options, pass, now = Date.now()) {
     if (!options || !options.noImageSearch || imagePassActive(pass, now)) return null;
     const normal = normalResultsFor(urlString);
+    if (options.googleWebView === false) return normal;
     return googleWebViewFor(normal || urlString) || normal;
   }
 
