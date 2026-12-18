@@ -1,6 +1,6 @@
 # Watchword lock for Windows
 
-Any browser extension can be removed in two clicks, and no extension can stop that by itself. These files use Windows' own policy settings, the ones schools and workplaces use, to keep Watchword installed in Edge and Firefox, with the Remove and Turn off buttons gone.
+Any browser extension can be removed in two clicks, and no extension can stop that by itself. These files use Windows' own policy settings, the ones schools and workplaces use, to keep Watchword installed in Edge, Chrome, Brave and Firefox, with the Remove and Turn off buttons gone.
 
 **[Download the lock files](watchword-windows-lock.zip)** (a zip with the lock file, the unlock file and instructions).
 
@@ -16,17 +16,20 @@ WHAT IT DOES
 - Edge installs Watchword from the Edge Add-ons store and keeps it there. The Remove and
   Turn off buttons disappear, and Edge says it is "managed by your organization". That is
   normal: here, the organization is you.
-- Firefox does the same, if it is installed.
-- InPrivate windows, Edge guest mode and Firefox Private Browsing are switched off, so there
-  is no window without Watchword.
+- Chrome and Brave do the same with Watchword from the Chrome Web Store, and Firefox with
+  Watchword from Firefox Add-ons, if they are installed.
+- InPrivate and Incognito windows, guest mode, Brave's private windows with Tor and Firefox
+  Private Browsing are switched off, so there is no window without Watchword.
 - Firefox Troubleshoot Mode, which starts Firefox with all add-ons off, is switched off.
-- Edge greys out its own secure DNS setting and uses the computer's DNS instead. That is
-  expected, and it means Edge follows the family filter from "Protect every device".
+- Edge, Chrome and Brave may grey out their own secure DNS setting and use the computer's
+  DNS instead. That is expected, and it means they follow the family filter from
+  "Protect every device".
 
 
 BEFORE YOU START
-1. Install Watchword from the Edge Add-ons or Firefox Add-ons store. If you already have it
-   from a store, keep it: the lock takes that copy over, settings and all.
+1. Install Watchword from the Edge Add-ons store, the Chrome Web Store or Firefox Add-ons.
+   If you already have it from a store, keep it: the lock takes that copy over, settings
+   and all.
 2. If you have a copy loaded from a folder (a test copy), remove it on the extensions page and
    turn off Developer mode. Test copies can't be locked.
 3. Set up the computer's family filter from "Protect every device" on Watchword's settings
@@ -35,10 +38,10 @@ BEFORE YOU START
 
 STEP 1: Apply the lock (while your account is still an administrator)
 1. Double-click "Watchword lock.reg". Windows asks twice whether you are sure: click Yes, Yes, OK.
-2. Close the browser completely and open it again. Watchword installs itself within a minute
-   or two if it wasn't installed already.
-3. Check it worked: the top of Watchword's settings page now says "Watchword can't be removed",
-   and the extensions page shows no Remove button.
+2. Close each browser completely and open it again. Watchword installs itself within a
+   minute or two if it wasn't installed already.
+3. Check it worked in every browser you use: the top of Watchword's settings page now says
+   "Watchword can't be removed", and the extensions page shows no Remove button.
 4. Add your word packs and words, and lock the settings with the typing challenge.
 
 
@@ -61,12 +64,13 @@ person you trust knows.
 UNLOCKING
 "Watchword unlock.reg" removes all of this. Give it to the person you trust, or simply delete
 it: it can always be downloaded again, and running it needs the Keeper password.
-Unlocking also uninstalls the store copy of Watchword in Edge, together with its settings.
+Unlocking also uninstalls the store copy of Watchword in Edge, Chrome and Brave, together
+with its settings.
 
 
 HONEST LIMITS
-- The lock covers Edge and Firefox. While you are still an administrator, uninstall any other
-  browsers you don't need.
+- The lock covers Edge, Chrome, Brave and Firefox. While you are still an administrator,
+  uninstall any other browsers you don't need.
 - A standard account can still install some browsers just for itself. The computer's family
   filter from "Protect every device" covers those, plus apps and the rest of the computer.
 - The lock is for Windows only.
@@ -79,9 +83,10 @@ Watchword lock.reg:
 ```reg
 Windows Registry Editor Version 5.00
 
-; Watchword lock. Keeps Watchword installed in Edge and Firefox, and turns off
-; the windows where it can't run: InPrivate, guest mode, Private Browsing and
-; Firefox's Troubleshoot Mode. Remove it with "Watchword unlock.reg".
+; Watchword lock. Keeps Watchword installed in Edge, Chrome, Brave and Firefox, and
+; turns off the windows where it can't run: InPrivate, Incognito, guest mode, Brave's
+; Tor windows, Private Browsing and Firefox's Troubleshoot Mode.
+; Remove it with "Watchword unlock.reg".
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist]
 "1"="pipfphkomoddfipkgphhikmehohgmiog;https://edge.microsoft.com/extensionwebstorebase/v1/crx"
@@ -89,6 +94,21 @@ Windows Registry Editor Version 5.00
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge]
 "InPrivateModeAvailability"=dword:00000001
 "BrowserGuestModeEnabled"=dword:00000000
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+"1"="oceajjilpchleemaajhpdnfmlkgpojkc;https://clients2.google.com/service/update2/crx"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome]
+"IncognitoModeAvailability"=dword:00000001
+"BrowserGuestModeEnabled"=dword:00000000
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BraveSoftware\Brave\ExtensionInstallForcelist]
+"1"="oceajjilpchleemaajhpdnfmlkgpojkc;https://clients2.google.com/service/update2/crx"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BraveSoftware\Brave]
+"IncognitoModeAvailability"=dword:00000001
+"BrowserGuestModeEnabled"=dword:00000000
+"TorDisabled"=dword:00000001
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Mozilla\Firefox]
 "ExtensionSettings"=(the JSON below, stored as a multi-line string)
@@ -115,13 +135,27 @@ Watchword unlock.reg removes every one of these values again:
 Windows Registry Editor Version 5.00
 
 ; Watchword unlock. Removes everything "Watchword lock.reg" added.
-; Edge then uninstalls its store copy of Watchword, together with its settings.
+; Edge, Chrome and Brave then uninstall their store copy of Watchword, together
+; with its settings.
 
 [-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge\ExtensionInstallForcelist]
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Edge]
 "InPrivateModeAvailability"=-
 "BrowserGuestModeEnabled"=-
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome]
+"IncognitoModeAvailability"=-
+"BrowserGuestModeEnabled"=-
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BraveSoftware\Brave\ExtensionInstallForcelist]
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BraveSoftware\Brave]
+"IncognitoModeAvailability"=-
+"BrowserGuestModeEnabled"=-
+"TorDisabled"=-
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Mozilla\Firefox]
 "ExtensionSettings"=-
