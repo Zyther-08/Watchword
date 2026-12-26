@@ -33,12 +33,13 @@ Open the settings by clicking the toolbar icon. The **Try it** box shows exactly
 
 ## Install
 
+- **Chrome:** [Watchword on the Chrome Web Store](https://chromewebstore.google.com/detail/watchword-search-filter/oceajjilpchleemaajhpdnfmlkgpojkc). Brave, Opera, Vivaldi and other Chromium browsers install it from the same page.
 - **Microsoft Edge:** [Watchword on Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/watchword-search-filter/pipfphkomoddfipkgphhikmehohgmiog)
-- **Firefox:** [Watchword on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/watchword/)
+- **Firefox**, including Firefox for Android: [Watchword on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/watchword/)
 
-Store copies update by themselves. To make Watchword work in private windows, open its details on the extensions page and allow it in InPrivate (Edge) or set **Run in Private Windows** to **Allow** (Firefox, under `about:addons`).
+Store copies update by themselves. To make Watchword work in private windows, open its details on the extensions page and turn on **Allow in Incognito** (Chrome, Brave), allow it in InPrivate (Edge), or set **Run in Private Windows** to **Allow** (Firefox, under `about:addons`).
 
-The steps below are for running it from the source files instead, for example in Chrome or another Chromium browser.
+The steps below are only for running it from the source files instead, for example to test changes. Everyone else should use a store copy.
 
 ## Install from source on Chrome or Edge
 
@@ -75,7 +76,7 @@ Your blocked words and settings are kept as long as you don't remove the extensi
 
 ## Good to know
 
-**On its own, it's a speed bump, not a wall.** Any browser extension can be removed from the extensions page in two clicks, and a different browser won't have it at all. On Windows, the [lock files](lock/) keep Watchword installed in Edge and Firefox. For everything else, add one of these as well:
+**On its own, it's a speed bump, not a wall.** Any browser extension can be removed from the extensions page in two clicks, and a different browser won't have it at all. On Windows, the [lock files](lock/) keep Watchword installed in Edge, Chrome, Brave and Firefox. For everything else, add one of these as well:
 
 - **A family DNS filter**, which blocks adult and malicious sites for every browser and app. Cloudflare's is free: set the browser's *secure DNS* setting to `https://family.cloudflare-dns.com/dns-query`, or set the computer's or router's DNS to `1.1.1.3` and `1.0.0.3`. Doing it on the router covers every device on the network.
 - **The browser's built-in malware protection**, which is on by default: Microsoft Defender SmartScreen in Edge, Safe Browsing in Chrome, and "Block dangerous and deceptive content" in Firefox.
