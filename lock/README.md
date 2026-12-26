@@ -53,10 +53,13 @@ gives that power to someone you trust instead.
    "Add a user without a Microsoft account".
 3. Name it, for example "Keeper", and let the person you trust type the password.
    Don't watch, and don't write it down.
-4. Back in Other users, select Keeper > Change account type > Administrator > OK.
-5. Sign out. The person you trust signs in as Keeper, opens Settings > Accounts > Other users,
+4. Windows also asks three security questions. Whoever knows the answers can reset the
+   Keeper password from the sign-in screen, so let the person you trust answer them too,
+   with made-up answers only they know. Real facts about you could be guessed.
+5. Back in Other users, select Keeper > Change account type > Administrator > OK.
+6. Sign out. The person you trust signs in as Keeper, opens Settings > Accounts > Other users,
    selects YOUR account > Change account type > Standard User > OK, then signs out.
-6. Sign back in to your own account as usual.
+7. Sign back in to your own account as usual.
 From now on, anything that changes the lock asks for the Keeper password, which only the
 person you trust knows.
 
