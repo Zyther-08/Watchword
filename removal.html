@@ -55,20 +55,29 @@
         </li>
         <li>
           <strong>Hand over the key.</strong>
-          Make a second administrator account for the person you trust, and let them switch your own account to <em>Standard</em>. <em>HOW TO USE.txt</em> walks through it. From then on, undoing the lock needs their password.
+          Make a second administrator account for the person you trust, and let them switch your own account to <em>Standard</em>. From then on, undoing the lock needs their password. You keep signing in with your own password as before.
+          <ol class="substeps">
+            <li>Open <em>Settings › Accounts › Other users › Add account</em>. On Windows 10 it's <em>Family &amp; other users › Add someone else to this PC</em>.</li>
+            <li>Choose <em>I don't have this person's sign-in information</em>, then <em>Add a user without a Microsoft account</em>.</li>
+            <li>Name it <em>Keeper</em> and let the person you trust type the password. Don't watch, and don't write it down.</li>
+            <li>Windows also asks three security questions. <em>Let the person you trust answer them too</em>, with made-up answers only they know: whoever knows the answers can reset the Keeper password from the sign-in screen, and real facts about you could be guessed.</li>
+            <li>Back in <em>Other users</em>, select <em>Keeper › Change account type › Administrator</em>.</li>
+            <li>Sign out. The person you trust signs in as Keeper, changes <em>your</em> account to <em>Standard User</em> the same way, and signs out.</li>
+            <li>Sign back in to your own account as usual.</li>
+          </ol>
         </li>
         <li>
           <strong>Keep the unlock file away from yourself.</strong>
           Give <em>Watchword unlock.reg</em> to the person you trust, or delete it. It can always be downloaded again, and it needs their password to run.
         </li>
       </ol>
-      <p class="note">After locking, the browser says it's “managed by your organization”, and Edge's own secure DNS setting is greyed out. Both are expected: here the organization is you, and the browser uses the computer's DNS filter instead.</p>
+      <p class="note">After locking, the browser says it's “managed by your organization”, and Edge, Chrome and Brave may grey out their own secure DNS setting. Both are expected: here the organization is you, and the browser uses the computer's DNS filter instead.</p>
     </section>
 
     <section aria-labelledby="limits-h">
       <h2 id="limits-h">What it doesn't cover</h2>
-      <p class="hint"><strong>Other browsers.</strong> The lock covers the browsers Watchword is in. The computer-wide filter from Protect every device covers the rest.</p>
-      <p class="hint"><strong>Phones.</strong> Extensions don't run there, so the phone guides use a DNS filter and Screen Time instead.</p>
+      <p class="hint"><strong>Other browsers.</strong> The lock covers Edge, Chrome, Brave and Firefox. The computer-wide filter from Protect every device covers the rest.</p>
+      <p class="hint"><strong>Phones.</strong> On Android, Watchword works in Firefox, but a phone can't lock an extension in place, and Watchword isn't on iPhone yet. So the phone guides filter the whole phone with a DNS filter and Screen Time instead.</p>
       <p class="hint"><strong>Macs and other computers.</strong> The lock is for Windows only for now.</p>
     </section>
 

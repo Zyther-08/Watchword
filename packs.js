@@ -57,7 +57,14 @@ const BODY_SLANG = [
   ...combos(['elastigirl', 'helen parr', 'mrs incredible'], ['body', 'thighs', 'curves', 'hips', 'figure', 'legs', 'feet', 'thick', 'thicc', 'booty', 'butt', 'ass']),
   // Gym and fitness girls next to a body-part word. "Gym girl body" is also fitness inspiration,
   // so that and the plain phrases are in the suggestive pack.
-  ...combos(GYM_GIRLS, ['curves', 'curvy', 'thighs', 'hips', 'thick', 'thicc', 'booty', 'butt', 'ass', 'pixar mom'])
+  ...combos(GYM_GIRLS, ['curves', 'curvy', 'thighs', 'hips', 'thick', 'thicc', 'booty', 'butt', 'ass', 'pixar mom']),
+  // "Cake" as slang for a behind, only next to the gym or gym clothes: "thick cake recipe",
+  // "easter chick cake", "cake gym bag" and "protein cake gym snack" stay open.
+  ...combos(['thick cake', 'thick cakes', 'chick cake', 'chick cakes', 'phat cake', 'juicy cake'],
+    ['gym', 'at the gym', 'in leggings', 'in sweatpants', 'in yoga pants', 'in gym shorts']),
+  ...combos(['her cake', 'her cakes'], ['at the gym', 'in the gym', 'in leggings', 'in sweatpants', 'in yoga pants']),
+  // Portuguese, like "big booty". On its own "bunda" is in the Suggestive pack.
+  '+big bunda', '+bunda grande', '+bundão'
 ];
 const BODY_VERBS = ['eat', 'eating', 'ate', 'lick', 'licking', 'sniff', 'sniffing', 'smell', 'smelling'];
 // More verb forms, only before "her": on their own, "squeeze butt" is a glute exercise.
@@ -156,7 +163,9 @@ globalThis.WORD_PACKS = [
     checked: true,
     words: ['~boob', 'boobie', 'titty', '~titties', '~tiddies', '~butthole', '~ass hole', '~ass hol', '~camel toe', 'boner', '~schlong',
       '~ballsack', '~nutsack', '~twat', '~cunt', '~clit', '~coochie', '~punani', 'vag', 'belfie', ...BODY_SLANG,
-      ...glued(['boobs'])]
+      ...glued(['boobs']),
+      // Word-group rules (core.js): these words count in any order, with other words between them.
+      '&looks-rear', '&woman-booty', '&model-bum']
   },
   {
     id: 'sites',
@@ -176,7 +185,7 @@ globalThis.WORD_PACKS = [
     title: 'Suggestive, not explicit',
     about: 'Lingerie, leggings, twerking, shirtless men, romantic roleplay ASMR, “dark romance” books and similar. Useful if softer content is a trigger.',
     checked: false,
-    words: ['~lingerie', 'bikini', 'thong', 'panties', 'booty', 'thicc', 'twerk', 'twerking', '~cleavage',
+    words: ['~lingerie', 'bikini', 'thong', 'panties', 'booty', '+bunda', 'thicc', 'twerk', 'twerking', '~cleavage',
       '~nip slip', '~wardrobe malfunction', '~hot girl', '~thirst trap', '~yoga pants', '~yoga shorts', '~leggings', '~spandex', '~see through', '~braless', 'tight dress',
       '~instagram model', '~gravure', ...combos(['curvy'], PEOPLE),
       'shirtless', '+hot guy', '+hot men', '+asmr boyfriend', '+boyfriend asmr', '+asmr girlfriend', '+girlfriend asmr',
@@ -188,7 +197,7 @@ globalThis.WORD_PACKS = [
       ...combos(['sweatpants', 'grey sweatpants', 'gray sweatpants', 'joggers', 'tights'], ['curves', 'curvy', 'from behind', 'back view']),
       // Searches people add to a creator's or model's name. "Leaked" news ("leaked documents") is excused in core.js.
       '+leaked', '+leaks pics', '+leaks photos', '+leaks video', '+leaks videos', '+no bra', '~boudoir', '~swimsuit', 'swimwear',
-      '+try on haul']
+      '+try on haul', '&looks-clothes', '&woman-bum']
   },
   {
     id: 'everyday',

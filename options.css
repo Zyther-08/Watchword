@@ -178,6 +178,7 @@ a.btn { display: inline-block; text-decoration: none; }
 }
 .chip-x:hover { background: var(--brick-soft); color: var(--brick); }
 .chips li { padding-left: .25rem; }
+.chips li.is-rule { padding-left: .7rem; border-style: dashed; }
 .chip-fuzzy {
   width: 1.6rem;
   height: 1.6rem;

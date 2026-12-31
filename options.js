@@ -66,16 +66,21 @@ function needsUnlock() {
 
 // ---------- Words ----------
 // Adds words to a list (the real one, or a copy when previewing a restore).
+// The list's keys are worked out once, so adding a whole pack to a long list stays quick
+// (comparing every new word with every old one froze the page for seconds).
 function addWordList(list, items) {
   let added = 0;
   let skipped = 0;
+  const indexOf = new Map();
+  list.forEach((w, i) => { const k = SG.wordKey(w); if (!indexOf.has(k)) indexOf.set(k, i); });
   for (const item of items) {
     const raw = String(item).trim();
     if (!raw) continue;
     const key = SG.wordKey(raw);
     if (!key) { skipped++; continue; }
-    const index = list.findIndex(w => SG.wordKey(w) === key);
+    const index = indexOf.has(key) ? indexOf.get(key) : -1;
     if (index === -1) {
+      indexOf.set(key, list.length);
       list.push(raw);
       added++;
     } else if (fuzzyActive(raw) && !fuzzyActive(list[index])) {
@@ -90,6 +95,21 @@ function addWordList(list, items) {
 
 function addWords(text) {
   return addWordList(settings.words, String(text).split(/[,\n\r\t]/));
+}
+
+// Shows "Adding…" on a button and blocks double clicks while a long add runs. The new label
+// is drawn first, so it's visible even if the work takes a moment on a slow computer.
+async function whileBusy(button, label, work) {
+  const before = button.textContent;
+  button.disabled = true;
+  button.textContent = label;
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+  try {
+    return await work();
+  } finally {
+    button.textContent = before;
+    button.disabled = false;
+  }
 }
 
 // Pasting a list keeps its line breaks: each line becomes its own word, separated by commas.
@@ -115,16 +135,20 @@ acceptPastedLists($('site-input'), 'site-note', 'site', 'sites');
 $('word-form').addEventListener('submit', async e => {
   e.preventDefault();
   const input = $('word-input');
-  const { added, skipped } = addWords(input.value);
-  if (added) {
-    input.value = '';
-    note('word-note', `Blocked ${plural(added, 'word', 'words')}.` +
-      (skipped ? ` ${plural(skipped, 'other was', 'others were')} already blocked.` : ''), false, 6000);
-    await save();
-  } else if (skipped) {
-    note('word-note', skipped === 1 ? 'That word is already blocked, or has no letters in it.'
-      : 'Those words are already blocked.', true);
-  }
+  const button = $('word-form').querySelector('button[type="submit"]');
+  if (button.disabled) return;
+  await whileBusy(button, 'Adding…', async () => {
+    const { added, skipped } = addWords(input.value);
+    if (added) {
+      input.value = '';
+      note('word-note', `Blocked ${plural(added, 'word', 'words')}.` +
+        (skipped ? ` ${plural(skipped, 'other was', 'others were')} already blocked.` : ''), false, 6000);
+      await save();
+    } else if (skipped) {
+      note('word-note', skipped === 1 ? 'That word is already blocked, or has no letters in it.'
+        : 'Those words are already blocked.', true);
+    }
+  });
 });
 
 // ---------- Word packs ----------
@@ -164,7 +188,8 @@ function renderPacks() {
         h('p', { class: 'pack-about' }, pack.about),
         h('details', {},
           h('summary', {}, 'Show words'),
-          h('p', {}, pack.words.map(w => SG.parseWord(w).fuzzy ? `${SG.parseWord(w).text} ≈` : SG.parseWord(w).text).join(', ') + (pack.sites ? `. Sites: ${pack.sites.join(', ')}` : ''))
+          h('p', {}, pack.words.map(w => isRule(w) ? `combination: ${SG.ruleLabel(w)}`
+            : SG.parseWord(w).fuzzy ? `${SG.parseWord(w).text} ≈` : SG.parseWord(w).text).join(', ') + (pack.sites ? `. Sites: ${pack.sites.join(', ')}` : ''))
         )
       )
     ));
@@ -188,18 +213,23 @@ $('starter').addEventListener('click', () => setPacksOpen($('packs').hidden));
 $('close-packs').addEventListener('click', () => setPacksOpen(false));
 
 $('add-packs').addEventListener('click', async () => {
+  const button = $('add-packs');
+  if (button.disabled) return;
   let words = 0;
   let sites = 0;
-  for (const pack of WORD_PACKS) {
-    const box = $(`pack-${pack.id}`);
-    if (!box || !box.checked) continue;
-    words += addWords(pack.words.join(',')).added;
-    for (const site of pack.sites || []) {
-      if (!settings.sites.includes(site)) { settings.sites.push(site); sites++; }
+  await whileBusy(button, 'Adding…', async () => {
+    for (const pack of WORD_PACKS) {
+      const box = $(`pack-${pack.id}`);
+      if (!box || !box.checked) continue;
+      words += addWords(pack.words.join(',')).added;
+      for (const site of pack.sites || []) {
+        if (!settings.sites.includes(site)) { settings.sites.push(site); sites++; }
+      }
     }
-  }
+    if (words || sites) await save();
+  });
+  updatePackButton();
   if (!words && !sites) return;
-  await save();
   setPacksOpen(false);
   note('word-note', `Added ${plural(words, 'word', 'words')}${sites ? ` and ${plural(sites, 'site', 'sites')}` : ''}.`, false, 8000);
 });
@@ -219,12 +249,30 @@ function renderWords() {
     : 'No words blocked yet.';
   $('toggle-hide').textContent = settings.options.hideList ? 'Show list' : 'Hide list';
   $('toggle-hide').hidden = count === 0;
-  $('fuzzy-all-on').hidden = !settings.words.some(w => !fuzzyActive(w));
+  $('fuzzy-all-on').hidden = !settings.words.some(w => !isRule(w) && !fuzzyActive(w));
   $('fuzzy-all-off').hidden = !settings.words.some(w => fuzzyActive(w));
   if (settings.options.hideList) return;
 
   settings.words.forEach((stored, i) => {
     const { text } = SG.parseWord(stored);
+    if (isRule(stored)) {
+      // A word-group rule from a pack: no misspellings to switch, only a remove button.
+      list.append(h('li', { class: 'is-rule', title: `Closes searches with ${SG.ruleLabel(stored, true)}.` },
+        h('span', {}, `Combination: ${SG.ruleLabel(stored)}`),
+        h('button', {
+          type: 'button',
+          class: 'chip-x',
+          'aria-label': `Stop closing the combination ${SG.ruleLabel(stored)}`,
+          title: 'Unblock',
+          onclick: async () => {
+            if (needsUnlock()) return;
+            settings.words.splice(i, 1);
+            await save();
+          }
+        }, '×')
+      ));
+      return;
+    }
     const active = fuzzyActive(stored);
     const what = fuzzyCatches(text);
     list.append(h('li', { class: active ? 'is-fuzzy' : '' },
@@ -270,6 +318,10 @@ function fuzzyActive(stored) {
   const p = SG.parseWord(stored);
   return p.fuzzy || p.repeatsOnly;
 }
+// A word-group rule from a pack ("&looks-rear"): several words together, in any order.
+function isRule(stored) {
+  return !!SG.ruleId(SG.parseWord(stored).text);
+}
 function prefixOf(raw) {
   const p = SG.parseWord(raw);
   return p.fuzzy ? SG.FUZZY_PREFIX : p.repeatsOnly ? SG.REPEAT_PREFIX : '';
@@ -291,7 +343,7 @@ function fuzzyCatches(text) {
 $('fuzzy-all-on').addEventListener('click', async () => {
   let changed = 0;
   settings.words = settings.words.map(w => {
-    if (fuzzyActive(w)) return w;
+    if (fuzzyActive(w) || isRule(w)) return w;
     changed++;
     return fuzzyPrefixFor(SG.parseWord(w).text) + SG.parseWord(w).text;
   });
@@ -482,7 +534,8 @@ function runTest() {
   }
   const hit = SG.findBlocked(value, compiled, settings.options, true, allowedCompiled);
   if (hit) {
-    const how = hit.pieces ? `Counts as “${hit.word}”, written in pieces: `
+    const how = hit.group ? `Counts as the combination ${SG.ruleLabel(hit.word, true)}: `
+      : hit.pieces ? `Counts as “${hit.word}”, written in pieces: `
       : hit.reordered ? `Counts as “${hit.word}”, in another order: `
       : hit.typos ? `Close spelling of “${hit.word}”: ` : `Counts as “${hit.word}”: `;
     blocked(h('span', {}, how, highlighted(hit)));

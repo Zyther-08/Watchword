@@ -13,10 +13,12 @@
 
   // The same words and sites the "Add word packs" button adds by default.
   const defaults = PACKS.filter(p => p.checked);
-  const words = defaults.flatMap(p => p.words);
+  const packWords = defaults.flatMap(p => p.words);
+  // Word-group rules ("&looks-rear") have no letters of their own: they get their own checks below.
+  const words = packWords.filter(w => !SG.ruleId(SG.parseWord(w).text));
   const sites = defaults.flatMap(p => p.sites || []);
-  const settings = { words, sites, options: SG.DEFAULT_OPTIONS };
-  const compiled = SG.compileWords(words);
+  const settings = { words: packWords, sites, options: SG.DEFAULT_OPTIONS };
+  const compiled = SG.compileWords(packWords);
   // Checked the way the extension checks a search: with the fixed help and everyday phrases.
   const excused = SG.helpCompiled(settings.options);
   const blocked = text => !!SG.findBlocked(text, compiled, settings.options, true, excused);
@@ -188,12 +190,62 @@
   // Allowed phrases: help searches get through, anything else blocked still closes.
   const allowedCompiled = SG.compileAllowed(SG.HELP_PHRASES);
   const withAllowed = t => !!SG.findBlocked(t, compiled, settings.options, true, allowedCompiled);
-  for (const t of ['how to quit porn', 'porn addiction help', 'stop masturbating tips', 'porn recovery stories'])
-    add('Allowed help phrases', 'gets through', t, false, () => withAllowed(t));
-  for (const t of ['quit porn xxx', 'porn', 'free porn', 'porn addiction hentai'])
-    add('Allowed help phrases', 'still closes', t, true, () => withAllowed(t));
+  const HELP_OPEN = ['how to quit porn', 'porn addiction help', 'stop masturbating tips', 'porn recovery stories'];
+  const HELP_CLOSED = ['quit porn xxx', 'porn', 'free porn', 'porn addiction hentai'];
+  for (const t of HELP_OPEN) add('Allowed help phrases', 'gets through', t, false, () => withAllowed(t));
+  for (const t of HELP_CLOSED) add('Allowed help phrases', 'still closes', t, true, () => withAllowed(t));
+  // A question mark, comma or dot after a help phrase doesn't stop it counting, and doesn't excuse anything else.
+  for (const t of HELP_OPEN.flatMap(p => [p + '?', p + ', day 3', p + '. please', '"' + p + '"']))
+    add('Allowed help phrases', 'gets through with punctuation', t, false, () => withAllowed(t));
+  for (const t of HELP_CLOSED.flatMap(p => [p + '?', p + '.', p + ', now']))
+    add('Allowed help phrases', 'still closes with punctuation', t, true, () => withAllowed(t));
+  for (const t of excused.map(k => k.word).filter(p => SG.findBlocked(p, compiled, settings.options, true, null)).map(p => p + '?'))
+    add('Allowed help phrases', 'every help and everyday phrase with a question mark', t, false, () => blocked(t));
 
   for (const q of EVERYDAY) add('Everyday searches stay open', 'search', q, false, () => blocked(q));
+
+  // Word-group rules: one word from each group, in any order, other words between, usual disguises.
+  const RULE_CHECKS = {
+    'looks-rear': ['curvy women booty', 'booty hot girl', 'thicc wife bum pics', 'women with a baddie bum',
+      'b.a.d.d.i.e women b.o.o.t.y', 'juicy gf booty pics', 'phat chick booty', 'g1rl curvy b00ty'],
+    'woman-booty': ['women booty', 'booty girls', 'ladies with big booty', 'my girlfriend booty pics', 'b o o t y women'],
+    'model-bum': ['instagram model girl bum', 'fitness model women bum pics', 'gf influencer bum', 'insta model wife b.u.m'],
+    'looks-clothes': ['baddie women leggings', 'thicc girl in yoga pants', 'curvy wife tight jeans', 'gym shorts baddie gf'],
+    'woman-bum': ['girl bum', 'bum women pics', 'my girlfriend big bum', 'ladies round bum video']
+  };
+  const RULE_OPEN = ['booty workout for women', 'women booty band exercises', 'pirate booty popcorn mom snacks',
+    'women bum bag festival', 'beach bum women tank top', 'ski bum lifestyle women', 'curvy fit jeans for women with wide hips',
+    'hot yoga leggings women', 'thick tights for women winter', 'women back pain', 'hot water bottle for back pain women',
+    'curvy women back fat exercises', 'women bikini bottoms high waisted', 'baddie outfits for women back to school', 'booty', 'women',
+    'mom influencer baby bum cream review', 'nappy rash on her bum influencer mom tips', 'fitness model women bum workout',
+    'fitness model bum bag women', 'instagram model bum knee injury women', 'women influencer ski bum lifestyle', 'nappy rash on her bum'];
+  const sugg = PACKS.find(p => p.id === 'suggestive');
+  const withSuggestive = SG.compileWords([...packWords, ...(sugg ? sugg.words : [])]);
+  const blockedWith = (c, t) => !!SG.findBlocked(t, c, settings.options, true, excused);
+  for (const [id, list] of Object.entries(RULE_CHECKS)) {
+    const inDefaults = packWords.includes(SG.RULE_PREFIX + id);
+    const c = inDefaults ? compiled : withSuggestive;
+    for (const t of list) add('Word combinations', inDefaults ? id : `${id} (Suggestive pack)`, t, true, () => blockedWith(c, t));
+  }
+  for (const t of RULE_OPEN) add('Word combinations', 'everyday, stays open', t, false, () => blocked(t));
+  // Everyday uses of "bum" stay open even with the Suggestive pack on.
+  for (const t of ['beach bum, women', 'surf bum. girl', 'woman ski bum!', 'girls bum bag?',
+    'sore bum after cycling women', 'women itchy bum at night', 'pregnant woman bum pain', 'brazilian bum lift women cost',
+    'mum baby bum cream', 'homeless woman bum asked for money', 'my girlfriend is a lazy bum', 'women bums on seats theatre',
+    'my wife says her bum hurts after giving birth', 'ladies bum bag festival', 'girl bum a ride meaning'])
+    add('Word combinations', 'everyday “bum”, stays open with the Suggestive pack', t, false, () => blockedWith(withSuggestive, t));
+  // While typing, a rule waits for another finished word ("booty" may become "booty workout").
+  add('Word combinations', 'typing: waits at the last word', 'curvy women booty', false,
+    () => !!SG.findBlocked('curvy women booty', compiled, settings.options, false, excused, 'live'));
+  add('Word combinations', 'typing: closes after the next word', 'curvy women booty pics ', true,
+    () => !!SG.findBlocked('curvy women booty pics ', compiled, settings.options, false, excused, 'live'));
+  add('Word combinations', 'typing: everyday phrase stays open', 'curvy women booty workout ', false,
+    () => !!SG.findBlocked('curvy women booty workout ', compiled, settings.options, false, excused, 'live'));
+  // Cake and bunda (1.19.0)
+  for (const t of ['thick cake gym', 'gym chick cake', 'her cake in leggings', 'big bunda', 'bunda grande', 'bundao'])
+    add('Word combinations', 'slang phrase', t, true, () => blocked(t));
+  for (const t of ['thick cake recipe', 'easter chick cake', 'cake gym bag', 'protein cake gym snack', 'bunda'])
+    add('Word combinations', 'everyday, stays open', t, false, () => blocked(t));
   for (const url of ['https://example.com/files/provpass.pdf', 'https://en.wikipedia.org/wiki/Sussex', 'https://www.bbc.co.uk/news',
                      'https://example.com/page?s=4553&term=55&q=8008', 'https://www.google.com/url?q=https://www.example.com/files/provpass.pdf']) {
     add('Links that aren’t searches stay open', 'link', url, false, () => !!SG.checkUrl(url, compiled, settings));

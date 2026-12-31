@@ -303,6 +303,11 @@
 
   function compileWord(raw) {
     const { text, fuzzy, repeatsOnly } = parseWord(raw);
+    const rule = ruleId(text);
+    if (rule) {
+      return { word: text, rule, letters: [], gapAfter: [], follow: [], key: RULE_PREFIX + rule, typos: 0,
+        repeats: false, hasDouble: false, lastWord: 0, protectedEnd: [] };
+    }
     const letters = [];
     const gapAfter = [];
     const follow = [];
@@ -356,6 +361,7 @@
     for (const w of words || []) {
       const c = compileWord(w);
       if (!c) continue;
+      if (c.rule) { if (!byKey.has(c.key)) byKey.set(c.key, c); continue; }   // a word-group rule: no letters to match
       const text = parseWord(w).text;
       if (joinedOk) {
         const k = joinedKey(text);
@@ -502,7 +508,10 @@
       for (const st of active.values()) {
         const collapsedEnd = collapse && collapse[i] && st.t === 'm' && !st.sp && st.j === n - 1 && isDouble(n - 1);
         if ((st.t === 'm' && st.j === n) || st.t === 'S' || st.t === 'Z' || collapsedEnd) {
-          if (allowed && insideAllowed(allowed, st.start, after)) continue;
+          // A dot, comma or "?" after the word isn't part of it: "how to quit ...?" is still a help search.
+          let wordEnd = after;
+          while (wordEnd > st.start + 1 && !isWordChar(chars[wordEnd - 1])) wordEnd--;
+          if (allowed && insideAllowed(allowed, st.start, wordEnd)) continue;
           // Numbers alone don't count ("8008", "455" in a product code or page number).
           if (!hasLetter(chars, st.start, after)) continue;
           if (!best || st.e < best.e) best = st;
@@ -810,6 +819,138 @@
     return null;
   }
 
+  // ---------- Word groups ----------
+  // Some searches are only a problem as a combination: a word for a woman, a word about her looks and a
+  // slang word for her behind, in any order, with anything between them. Each pair on its own is everyday
+  // ("curvy jeans", "booty workout"), and writing out every combination as a phrase would take thousands
+  // of entries. A pack holds such a rule as one entry, "&" and its name, so it can be removed like a word,
+  // and an update that adds a rule reaches everyone who has the pack. Each group's word has to be there
+  // as a whole word (the usual disguises count), in its own place, and outside the rule's everyday
+  // phrases ("bum bag"), and none of its "unless" words anywhere in the search. While typing, a rule waits until another word is finished after the last one,
+  // like a phrase in another order, because "booty" may still become "booty workout".
+  const RULE_PREFIX = '&';
+  // Words for adult women only. "+" = repeated letters count too ("baddiee"), never misspellings.
+  const WORD_GROUPS = {
+    women: ['woman', 'women', 'womens', 'lady', 'ladies', 'wife', 'wives', 'mom', 'moms', 'mum', 'mums', 'girlfriend',
+      'gf', 'chick', 'chicks', 'babe', 'babes', 'girl', 'girls', 'gurl', 'gurls', 'female', 'females'],
+    looks: ['+baddie', '+baddies', '+curvy', '+thicc', '+thick', '+hot', '+phat', '+juicy'],
+    rearSlang: ['+booty', '+bum', '+bums'],
+    booty: ['+booty'],
+    looksForClothes: ['+baddie', '+baddies', '+thicc', '+curvy'],
+    modelWords: ['influencer', 'influencers', 'instagram model', 'insta model', 'ig model', 'fitness model', 'tiktoker',
+      'tiktok star', 'instagram star'],
+    bum: ['+bum', '+bums'],
+    tightClothes: ['tight leggings', 'leggings', 'yoga pants', 'tights', 'spandex', 'gym shorts', 'tight jeans', 'tight dress',
+      'bodycon', 'sports bra', 'bikini', 'crop top', 'tight clothes', 'tight outfit', 'booty shorts']
+  };
+  const BOOTY_EVERYDAY = ['booty workout', 'booty workouts', 'booty exercise', 'booty exercises', 'booty band', 'booty bands',
+    'pirate booty', 'pirates booty', 'war booty', 'booty of war'];
+  const BUM_EVERYDAY = ['bum bag', 'bum bags', 'beach bum', 'beach bums', 'ski bum', 'ski bums', 'bum around', 'bum knee', 'bum leg'];
+  // "Bum" is also the everyday British word for a bottom, a homeless person and a verb ("bum a ride").
+  const BUM_PHRASES = [...BUM_EVERYDAY, 'sofa bum', 'surf bum', 'surf bums', 'bums on seats', 'bum a'];
+  // Words that mean a search is about babies or exercise: "mom influencer baby bum cream", "nappy rash on her bum".
+  const BABY_OR_WORKOUT = ['baby', 'babies', 'babys', 'newborn', 'toddler', 'nappy', 'nappies', 'diaper', 'diapers', 'potty', 'rash',
+    'cream', 'creams', 'balm', 'workout', 'workouts', 'exercise', 'exercises'];
+  // And health, sitting, cycling, cosmetic surgery and homeless people ("itchy bum at night", "sore bum after cycling").
+  const BUM_HEALTH_AND_MORE = [...BABY_OR_WORKOUT, 'pain', 'painful', 'hurt', 'hurts', 'hurting', 'sore', 'itchy', 'itch', 'itching',
+    'spots', 'pimples', 'acne', 'boil', 'boils', 'bleeding', 'blood', 'lump', 'doctor', 'gp', 'nhs', 'physio', 'injury', 'pregnant',
+    'pregnancy', 'birth', 'sitting', 'sit', 'chair', 'numb', 'cycling', 'bike', 'saddle', 'padded', 'surgery', 'lift', 'implants', 'fat',
+    'homeless', 'street', 'cigarette', 'ride', 'lazy'];
+  // Tested on 403,271 sentences of books, news, reviews and chat, and 26,690 made-up everyday searches
+  // ("hot yoga", "thick tights", "baddie outfits", "booty workout", "bum bag", "back to school").
+  // Plain words like back, hips and bottom, and tight clothes on by default, closed too many of those.
+  const GROUP_RULES = {
+    'looks-rear': {
+      short: 'woman + looks + booty or bum',
+      label: 'a word for a woman, a word about looks (baddie, curvy, thicc, hot…) and booty or bum, in any order',
+      groups: ['women', 'looks', 'rearSlang'], except: [...BOOTY_EVERYDAY, ...BUM_EVERYDAY]
+    },
+    'woman-booty': {
+      short: 'woman + booty',
+      label: 'a word for a woman and “booty”, in any order (not “booty workout” or “pirate booty”)',
+      groups: ['women', 'booty'], except: BOOTY_EVERYDAY
+    },
+    'model-bum': {
+      short: 'woman + influencer or model + bum',
+      label: 'a word for a woman, influencer or Instagram or fitness model, and “bum”, in any order (not about babies or workouts)',
+      groups: ['women', 'modelWords', 'bum'], except: BUM_EVERYDAY, unless: BABY_OR_WORKOUT
+    },
+    'woman-bum': {
+      short: 'woman + bum',
+      label: 'a word for a woman and “bum”, in any order (not about health, babies, exercise or a homeless person)',
+      groups: ['women', 'bum'], except: BUM_PHRASES, unless: BUM_HEALTH_AND_MORE
+    },
+    'looks-clothes': {
+      short: 'woman + baddie, curvy or thicc + tight clothes',
+      label: 'a word for a woman, baddie, curvy or thicc, and tight clothes like leggings, in any order',
+      groups: ['women', 'looksForClothes', 'tightClothes']
+    }
+  };
+
+  /** The rule name in a pack entry like "&looks-rear", or '' if it isn't one. */
+  function ruleId(text) {
+    if (typeof text !== 'string' || !text.startsWith(RULE_PREFIX)) return '';
+    const id = text.slice(1).trim().toLowerCase();
+    return Object.prototype.hasOwnProperty.call(GROUP_RULES, id) ? id : '';
+  }
+
+  /** What a rule entry is called on the settings page: short for the word list, long for explanations. */
+  function ruleLabel(text, long = false) {
+    const id = ruleId(parseWord(text).text);
+    return id ? (long ? GROUP_RULES[id].label : GROUP_RULES[id].short) : '';
+  }
+
+  const ruleCache = new Map();
+  function compiledRule(id) {
+    let r = ruleCache.get(id);
+    if (!r) {
+      const def = GROUP_RULES[id];
+      r = {
+        groups: def.groups.map(g => compileWords(WORD_GROUPS[g] || [])),
+        except: def.except && def.except.length ? compileAllowed(def.except) : null,
+        unless: def.unless && def.unless.length ? compileWords(def.unless) : null
+      };
+      ruleCache.set(id, r);
+    }
+    return r;
+  }
+
+  function findRules(chars, compiled, o, endIsBoundary, allowedCompiled, typing) {
+    let helpMask;
+    for (const kw of compiled) {
+      if (!kw.rule || !GROUP_RULES[kw.rule]) continue;
+      const r = compiledRule(kw.rule);
+      // Quick look first, rarest group first: most searches have no "booty" at all, so the masks
+      // below are only built when every group's word is somewhere in the search.
+      let all = true;
+      for (let g = r.groups.length - 1; g >= 0 && all; g--) all = !!searchWith(chars, r.groups[g], o, endIsBoundary, null, null, false);
+      if (!all) continue;
+      // A word anywhere in the search that shows it's about something else ("baby", "workout").
+      if (r.unless && searchWith(chars, r.unless, o, true, null, null, false)) continue;
+      if (helpMask === undefined) helpMask = allowedCompiled && allowedCompiled.length ? allowedMask(chars, allowedCompiled, o, true) : null;
+      // Places that can't count: help and everyday phrases, the rule's own everyday phrases, and
+      // words already used for another group of this rule.
+      const used = new Uint8Array(chars.length);
+      if (helpMask) used.set(helpMask);
+      const ex = r.except ? allowedMask(chars, r.except, o, true) : null;
+      if (ex) for (let x = 0; x < ex.length; x++) used[x] |= ex[x];
+      const hits = [];
+      for (const g of r.groups) {
+        const hit = searchWith(chars, g, o, endIsBoundary, used, allowedCompiled, typing);
+        if (!hit) break;
+        hits.push(hit);
+        used.fill(1, hit.start, hit.end);
+      }
+      if (hits.length !== r.groups.length) continue;
+      const start = Math.min(...hits.map(h => h.start)), end = Math.max(...hits.map(h => h.end));
+      // While typing, another word has to be finished after the last one.
+      if (typing && !/[\p{L}\p{N}]+[^\p{L}\p{N}]/u.test(chars.slice(end).join(''))) continue;
+      return { word: kw.word, rule: kw.rule, label: GROUP_RULES[kw.rule].short, length: 0, lastWord: 0, chars, start, end,
+        typos: 0, group: true, reordered: true };
+    }
+    return null;
+  }
+
   function findBlocked(text, compiled, options, endIsBoundary = true, allowedCompiled = null, typing = false) {
     if (!compiled || !compiled.length) return null;
     const o = Object.assign({}, DEFAULT_OPTIONS, options);
@@ -822,7 +963,9 @@
       if (gluedHit) return Object.assign(gluedHit, { pieces: true });
     }
     return findJoined(chars, compiled, o, allowedCompiled, typing) ||
-      findReordered(chars, compiled, o, allowedCompiled, typing);
+      findReordered(chars, compiled, o, allowedCompiled, typing) ||
+      findRules(chars, compiled, o, endIsBoundary, allowedCompiled, typing) ||
+      (glued ? findRules(glued, compiled, o, endIsBoundary, allowedCompiled, typing) : null);
   }
 
   /** Which allowed phrase (if any) appears in `text`. For the settings page. */
@@ -964,6 +1107,12 @@
     extractSearchTerms,
     cleanSite,
     blockedSiteFor,
-    checkUrl
+    checkUrl,
+    RULE_PREFIX,
+    WORD_GROUPS,
+    GROUP_RULES,
+    ruleId,
+    ruleLabel,
+    clearRuleCache: () => ruleCache.clear()
   };
 })();

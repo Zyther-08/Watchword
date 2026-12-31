@@ -133,6 +133,8 @@ code {
   background: var(--pine-soft);
 }
 .steps strong { display: block; color: var(--ink); font-weight: 600; }
+.steps .substeps { margin: .55rem 0 0; padding-left: 1.25rem; }
+.steps .substeps > li { margin: .3rem 0; padding: 0; }
 .steps em { font-style: normal; color: var(--ink); font-weight: 600; }
 
 /* The path through the menus, as a trail */
