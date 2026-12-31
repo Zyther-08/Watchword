@@ -21,7 +21,7 @@ const KEEP_WHOLE_WORD = new Set([
 const keys = new Map();
 for (const p of PACKS) for (const w of p.words) {
   const text = SG.parseWord(w).text;
-  if (/\d/.test(text) || KEEP_WHOLE_WORD.has(text)) continue;
+  if (/\d/.test(text) || KEEP_WHOLE_WORD.has(text) || SG.ruleId(text)) continue;   // word-group rules have no letters
   const k = SG.joinedKey(text);
   if (k.length >= 4) keys.set(k, (keys.get(k) || 0) + 1);
   // The same phrase glued in its other orders ("gymass" for "ass gym") goes through the same checks.
@@ -76,7 +76,7 @@ safe.sort();
 const safeSet = new Set(safe), alt = {};
 for (const p of PACKS) for (const w of p.words) {
   const text = SG.parseWord(w).text;
-  if (/\d/.test(text) || KEEP_WHOLE_WORD.has(text)) continue;
+  if (/\d/.test(text) || KEEP_WHOLE_WORD.has(text) || SG.ruleId(text)) continue;   // word-group rules have no letters
   const ok = SG.reorderedJoinedKeys(text).filter(r => safeSet.has(r));
   if (ok.length) alt[SG.joinedKey(text)] = [...new Set([...(alt[SG.joinedKey(text)] || []), ...ok])];
 }
